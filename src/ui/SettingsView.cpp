@@ -14,7 +14,7 @@
 
 namespace ss {
 namespace {
-enum { ID_HIDDEN = 1, ID_R24, ID_ASK, ID_SECOND, ID_WORKERS, ID_LOGS, ID_X1, ID_SAFETY, ID_THEME, ID_IGNLIST, ID_ADD, ID_REMOVE, ID_HIST, ID_CLEARHIST, ID_REMEMBER, ID_AUTOUPD, ID_CLEARSCAN, ID_EMPTYIGN, ID_APPDATA };
+enum { ID_HIDDEN = 1, ID_R24, ID_ASK, ID_SECOND, ID_WORKERS, ID_LOGS, ID_X1, ID_SAFETY, ID_THEME, ID_IGNLIST, ID_ADD, ID_REMOVE, ID_HIST, ID_CLEARHIST, ID_REMEMBER, ID_AUTOUPD, ID_CLEARSCAN, ID_EMPTYIGN, ID_APPDATA, ID_BGUPD };
 const unsigned kWorkers[] = {0, 1, 2, 4, 8};
 }  // namespace
 
@@ -50,6 +50,7 @@ void SettingsView::OnCreate() {
     hdrMem_ = Make(L"STATIC", L"Scan memory and updates", SS_LEFT, 0);
     remember_ = Make(L"SSCheck", L"Remember the last scan (stores file and folder names on this PC)", WS_TABSTOP, ID_REMEMBER);
     autoUpd_ = Make(L"SSCheck", L"Keep results up to date automatically", WS_TABSTOP, ID_AUTOUPD);
+    bgUpd_ = Make(L"SSCheck", L"Keep results up to date while the app is closed (runs a small StorageScope icon in the tray)", WS_TABSTOP, ID_BGUPD);
     memInfo_ = Make(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 0);
     bClearScan_ = Make(L"BUTTON", L"Clear saved scan", WS_TABSTOP | BS_OWNERDRAW, ID_CLEARSCAN);
     hdrPriv_ = Make(L"STATIC", L"Privacy", SS_LEFT, 0);
@@ -119,6 +120,7 @@ void SettingsView::Layout(int w, int h) {
     hdr(hdrMem_);
     row(remember_);
     row(autoUpd_);
+    row(bgUpd_);
     row(memInfo_);
     MoveWindow(bClearScan_, x + mw_->S(12), y + mw_->S(2), mw_->S(160), mw_->S(32), TRUE);
     y += mw_->S(34);
@@ -238,6 +240,7 @@ void SettingsView::Load() {
     SendMessageW(history_, BM_SETCHECK, s.keepHistory ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(remember_, BM_SETCHECK, s.rememberScan ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(autoUpd_, BM_SETCHECK, s.autoUpdate ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(bgUpd_, BM_SETCHECK, s.backgroundUpdates ? BST_CHECKED : BST_UNCHECKED, 0);
     SetWindowTextW(memInfo_, mw_->SavedScanInfo().c_str());
     FillIgnoreList();
     loading_ = false;
@@ -258,6 +261,7 @@ void SettingsView::Store() {
     if (!s.keepHistory) History::Clear();  // switching it off also removes what was stored
     s.rememberScan = SendMessageW(remember_, BM_GETCHECK, 0, 0) == BST_CHECKED;
     s.autoUpdate = SendMessageW(autoUpd_, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    s.backgroundUpdates = SendMessageW(bgUpd_, BM_GETCHECK, 0, 0) == BST_CHECKED;
     int t = static_cast<int>(SendMessageW(cbTheme_, CB_GETCURSEL, 0, 0));
     s.theme = (t < 0 || t > 2) ? 0 : static_cast<uint32_t>(t);
     mw_->SettingsChanged();

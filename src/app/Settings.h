@@ -31,7 +31,8 @@ struct Settings {
     bool keepHistory = true;            // remember free space per drive per day (History) for the Dashboard trend
     bool rememberScan = true;           // save the last scan to disk and load it at start-up (stores file/folder names locally)
     bool autoUpdate = true;             // keep results current: re-check at launch, watch for changes, scan once on first launch
-    bool firstRunDone = false;          // the automatic first scan has been attempted
+    bool backgroundUpdates = true;      // a tiny helper (tray icon) keeps watching the drives while the app is closed; Settings turns it off
+    bool firstRunDone = false;         // the automatic first scan has been attempted
     uint32_t lastFullScanDay = 0;       // days since 1601 of the last complete scan (0 = unknown); old data triggers a rescan
     // window state, restored at start: size 0 = never saved
     int winX = 0, winY = 0, winW = 0, winH = 0, lastPage = 0;

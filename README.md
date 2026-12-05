@@ -103,6 +103,15 @@ defaults you can turn off under Settings > Scan memory and updates.
 * **First launch** with no saved scan scans all local drives once in the background (Stop Scan works). Hard drives are left out:
   start those from the Dashboard. On a hard drive the saved scan is also not re-checked at launch and never rescanned automatically.
 * Manual scans (Scan Drive/Folder/All, Refresh) always work and replace the saved scan.
+* **Background updates** (on by default; Settings turns it off, as does "Turn off background updates" in the tray menu). A second copy of the exe (`StorageScope.exe /tray`, a tray icon, a few MB,
+  no scan in memory) starts at sign-in and lists the folders that change while the app is closed (`changes.txt`). The app
+  applies that list at launch. The list counts as *complete* (no other check needed, even on a hard drive) only when the
+  helper has watched every scanned drive since the app last closed with current data (after a full scan, a finished
+  re-check or a complete list). A helper ended by Windows sign-out or shutdown hands over to the next one; one that was
+  paused, turned off or ended any other way does not, so the next launch applies its list and then falls back to the normal
+  checks (on a hard drive: the "may be out of date" note until the next scan). Not covered: changes made by another
+  operating system, or by Windows itself between sign-in and the helper's start. The helper and the app log their
+  decisions to `logs\storagescope.log`.
 
 ## Architecture
 

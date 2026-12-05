@@ -15,6 +15,7 @@
 #include "ui/DashboardView.h"
 #include "ui/LargeFilesView.h"
 #include "ui/TempFilesView.h"
+#include "ui/TrayHelper.h"
 #include "ui/TreemapView.h"
 #include "ui/UiCommon.h"
 #include "utils/FormatUtils.h"
@@ -92,6 +93,11 @@ bool HasHdd(const std::vector<std::wstring>& roots) {
 }
 }  // namespace
 
+std::wstring MainWindow::StaleScanNote() const {
+    if (!scan_ || !dataFt_ || current_ || NowFileTime() < dataFt_ + kFileTimeDay || !HasHdd(lastRoots_)) return L"";
+    return L"Scan from " + FormatFileTime(dataFt_) + L": files added or changed since may be missing. Rescan to update.";
+}
+
 void MainWindow::OnSnapshotLoaded() {
     if (loadThread_.joinable()) loadThread_.join();
     loading_ = false;
@@ -124,6 +130,20 @@ void MainWindow::OnSnapshotLoaded() {
     DataChanged();
     StartWatcher();
     uint32_t today = static_cast<uint32_t>(NowFileTime() / kFileTimeDay);
+    if (settings_.autoUpdate && settings_.backgroundUpdates) {  // taken only now: the helper paused its list when StartWatcher began
+        tray::Journal j = tray::TakeJournal(lastRoots_);
+        Logger::Get().Info(L"background updates: %zu changed folder(s), %s: %s", j.paths.size(), j.trusted ? L"complete" : L"not complete", j.why.c_str());
+        size_t n = j.paths.size();
+        if (n) SyncPaths(std::move(j.paths));  // real changes in any case; when the list is not complete the checks below also run
+        if (j.trusted) {
+            current_ = true;
+            updateFt_ = NowFileTime();
+            UpdateSummary();
+            SetStatus(n ? Plural(n, L"folder", L"folders") + L" changed while the app was closed: updating..."
+                        : L"Up to date: nothing changed while the app was closed.");
+            return;
+        }
+    }
     if (settings_.autoUpdate && settings_.lastFullScanDay && today > settings_.lastFullScanDay + 7 && !HasHdd(lastRoots_)) {
         SetStatus(L"The saved scan is over a week old: scanning again...");
         StartScan(lastRoots_);
@@ -134,19 +154,37 @@ void MainWindow::OnSnapshotLoaded() {
     }
 }
 
-void MainWindow::SaveScanNow() {
+bool MainWindow::SaveScanNow() {
     if (saveThread_.joinable()) {  // a save after a scan is still running: wait for it
         saveThread_.join();
         saving_ = false;
         if (saveOk_) treeDirty_ = false;
     }
-    if (!settings_.rememberScan || cleared_ || !scan_ || !treeDirty_ || scanning_) return;
+    if (!settings_.rememberScan || cleared_ || !scan_ || scanning_) return false;
+    if (!treeDirty_) return true;
     SetStatus(L"Saving the scan...");
     UpdateWindow(status_);
     ScanStats st = ComputeStats(scan_->root.get(), settings_.showHidden, false, 10, settings_.showAppData);
     bool ok = SaveSnapshot(*scan_, lastRoots_, HashIgnored(settings_.ignored), st, SnapshotPath());
     Logger::Get().Info(L"scan saved on exit: ok=%d", ok);
     treeDirty_ = false;
+    return ok;
+}
+
+void MainWindow::EndSession() {
+    if (sessionEnded_) return;
+    sessionEnded_ = true;
+    SaveWindowState();
+    if (scanning_) scanThread_.request_stop();
+    bool saved = SaveScanNow();
+    if (!settings_.backgroundUpdates) return;
+    // Changes the app saw but had not applied yet go to the helper's list, so the next start applies them.
+    std::vector<std::wstring> pending = watcher_.TakeDirty(~static_cast<size_t>(0));
+    pending.insert(pending.end(), syncQueue_.begin(), syncQueue_.end());
+    if (syncing_) pending.insert(pending.end(), syncJob_.begin(), syncJob_.end());
+    bool current = current_ && saved && watcher_.Running() && !watcher_.TakeOverflow();
+    watcher_.Stop();
+    tray::AppSessionEnded(current, pending);
 }
 
 void MainWindow::StartWatcher() {
@@ -158,6 +196,7 @@ void MainWindow::StartWatcher() {
         if (!c.empty()) roots.push_back(c);
     }
     watcher_.Start(roots, settings_.ignored, [] {});  // polled by the timer
+    tray::SetAppWatching(true);  // the background helper pauses its list while this watcher runs
 }
 
 void MainWindow::StartRecheck() {
@@ -193,6 +232,7 @@ void MainWindow::OnValidated() {
         v = std::move(validated_);
     }
     updateFt_ = NowFileTime();
+    current_ = true;  // every folder was compared with the disk
     if (v.empty()) {
         UpdateSummary();
         SetStatus(L"Up to date (scan from " + FormatFileTime(dataFt_) + L").");
@@ -293,6 +333,7 @@ void MainWindow::OnSyncDone() {
 void MainWindow::OnSyncTick() {
     if (!settings_.autoUpdate || !scan_ || busy() || syncHold_) return;
     if (watcher_.TakeOverflow()) {  // events were lost: do not guess, compare everything with the disk
+        current_ = false;
         StartRecheck();
         return;
     }

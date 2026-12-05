@@ -19,7 +19,7 @@ private:
     void UpdateRemoveButton();
 
     HWND hdrPriv_ = nullptr, history_ = nullptr, bClearHist_ = nullptr;
-    HWND hdrMem_ = nullptr, remember_ = nullptr, autoUpd_ = nullptr, memInfo_ = nullptr, bClearScan_ = nullptr;
+    HWND hdrMem_ = nullptr, remember_ = nullptr, autoUpd_ = nullptr, bgUpd_ = nullptr, memInfo_ = nullptr, bClearScan_ = nullptr;
     HWND hdrIgnore_ = nullptr, noteIgnore_ = nullptr, ignoreList_ = nullptr, bAdd_ = nullptr, bRemove_ = nullptr;
     HWND hdrTheme_ = nullptr, cbTheme_ = nullptr, hdrScan_ = nullptr, hdrTemp_ = nullptr, hdrDel_ = nullptr, hdrPerf_ = nullptr, skipReparse_ = nullptr,
          showHidden_ = nullptr, cbAge_ = nullptr, askRecycle_ = nullptr,

@@ -58,6 +58,7 @@ public:
     // One rule for every list (Large Files, Old Files, Search, Duplicate Files). Windows and Program Files can only be the scan root or a
     // folder directly under it, so only those need asking.
     bool InSystemLocation(const ScanNode& n) const;
+    std::wstring StaleScanNote() const;  // "" unless the scan is old and on a hard drive (no automatic re-check): results may miss newer files
     // Entries no list shows: system files, hidden files and app data (unless Settings turns them on), Windows and Program Files.
     bool HiddenFromLists(const ScanNode& n) const;
     ScanResult* scan() const { return scan_.get(); }
@@ -130,7 +131,7 @@ private:
     static std::wstring SnapshotPath();
     void LoadSavedScan();
     void OnSnapshotLoaded();
-    void SaveScanNow();                       // on exit, if the tree changed since it was saved
+    bool SaveScanNow();  // on exit, if the tree changed since it was saved; true = the saved scan now matches the tree
     void StartWatcher();
     void StartRecheck();                      // compare folder times with the disk on a worker, then sync what changed
     void OnValidated();
@@ -194,7 +195,11 @@ private:
     std::vector<std::wstring> syncQueue_, syncJob_;        // UI thread only
     uint64_t gen_ = 0, syncGen_ = 0;                       // bumped whenever scan_ is replaced: late results are dropped
     int syncHold_ = 0;                                     // >0 while a dialog holds node pointers (no tree edits then)
-    bool treeDirty_ = false, cleared_ = false, rememberOn_ = true;
+    bool treeDirty_ = false, cleared_ = false, rememberOn_ = true, bgOn_ = false;
+    // The tree is known to match the disk: set by a full scan, a completed re-check or a complete list from the background helper;
+    // cleared when changes were lost. Only a current session tells the helper "trust your list from here on" when it ends.
+    bool current_ = false, sessionEnded_ = false;
+    void EndSession();  // on close and when Windows signs out or shuts down: save, hand pending changes to the helper
     uint64_t treeRev_ = 0;  // +1 every time the tree is changed (scan, delete, auto-update, ignore list)
     uint64_t dataFt_ = 0, updateFt_ = 0;                   // when the data was scanned / last confirmed current (FILETIME)
     ChangeWatcher watcher_;

@@ -53,6 +53,7 @@ add_executable(StorageScope WIN32
   src/ui/LargeFilesView.cpp
   src/ui/SearchView.cpp
   src/ui/DuplicatesView.cpp
+  src/ui/TrayHelper.cpp
   src/ui/TempFilesView.cpp
   src/ui/SettingsView.cpp
   src/ui/TreemapView.cpp

@@ -452,6 +452,14 @@ void SearchView::Run() {
             }
         }
     }
+    if (sc) {
+        std::wstring stale = mw_->StaleScanNote();
+        if (!stale.empty()) {
+            if (!info.empty()) info += L"   -   ";
+            info += stale;
+            if (!emptyMsg.empty()) emptyMsg += L"\n" + stale;
+        }
+    }
     Sort();
     ListView_SetItemCountEx(list_, static_cast<int>(rows_.size()), 0);
     keep_.Restore(rows_, checked_, list_);

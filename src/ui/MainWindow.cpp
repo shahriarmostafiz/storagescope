@@ -13,6 +13,7 @@
 #include "filesystem/PathUtils.h"
 #include "scanner/DirectoryScanner.h"
 #include "ui/AnalyzerView.h"
+#include "ui/TrayHelper.h"
 #include "ui/DashboardView.h"
 #include "ui/DuplicatesView.h"
 #include "ui/LargeFilesView.h"
@@ -89,6 +90,8 @@ int MainWindow::Run(HINSTANCE hi, int nShow) {
     MainWindow mw;
     mw.settings_.Load();
     mw.rememberOn_ = mw.settings_.rememberScan;
+    mw.bgOn_ = mw.settings_.backgroundUpdates;
+    if (mw.bgOn_) tray::Apply(true);  // start it if it is not running (also re-registers the sign-in entry after the exe moved)
 
     WNDCLASSEXW wc{sizeof wc};
     wc.lpfnWndProc = WndProc;
@@ -504,6 +507,10 @@ void MainWindow::DataChanged() {
 
 void MainWindow::SettingsChanged() {
     settings_.Save();
+    if (settings_.backgroundUpdates != bgOn_) {  // started or stopped only when the choice changes
+        bgOn_ = settings_.backgroundUpdates;
+        tray::Apply(bgOn_);
+    }
     ApplyTheme();
     if (settings_.rememberScan != rememberOn_) {
         rememberOn_ = settings_.rememberScan;
@@ -517,6 +524,8 @@ void MainWindow::SettingsChanged() {
     }
     if (!settings_.autoUpdate) {
         watcher_.Stop();
+        tray::SetAppWatching(false);
+        current_ = false;  // nothing keeps the results current any more
     } else if (scan_ && !watcher_.Running() && !busy()) {
         StartWatcher();
         StartRecheck();
@@ -634,7 +643,9 @@ void MainWindow::StartScan(std::vector<std::wstring> roots) {
         if (all && sum >= 1000) expItems_ = sum;
     }
     eta_.Reset(expItems_ == 0);  // a first scan only has the used space to go on: be careful
+    for (auto& p : watcher_.TakeDirty(~static_cast<size_t>(0))) syncQueue_.push_back(std::move(p));  // kept if the scan is canceled
     watcher_.Stop();  // a scan reads everything anyway; the watcher restarts when it finishes
+    tray::SetAppWatching(false);  // meanwhile the background helper records changes
     valThread_.request_stop();
     if (!refreshTarget_) lastRoots_ = roots;  // what the "Refresh" button on Large Files rescans
     {
@@ -825,6 +836,7 @@ void MainWindow::OnScanComplete() {
     FreeInBackground(std::move(scan_));
     scan_ = std::move(r);
     dataFt_ = updateFt_;
+    current_ = true;
     treeDirty_ = true, ++treeRev_;  // until the saved scan has been written (StartSave below; also written on exit)
     cleared_ = false;
     settings_.lastFullScanDay = static_cast<uint32_t>(dataFt_ / kFileTimeDay);
@@ -1200,10 +1212,15 @@ LRESULT MainWindow::OnMessage(UINT m, WPARAM w, LPARAM l) {
             if (w == 1) OnSyncTick();
             return 0;
         case WM_CLOSE:
-            SaveWindowState();
-            if (scanning_) scanThread_.request_stop();
-            SaveScanNow();
+            EndSession();
             DestroyWindow(hwnd_);
+            return 0;
+        case WM_ENDSESSION:  // Windows signs out or shuts down with the app open: no WM_CLOSE comes, and the process ends right after
+            if (w) {
+                ShutdownBlockReasonCreate(hwnd_, L"Saving the scan");
+                EndSession();
+                ShutdownBlockReasonDestroy(hwnd_);
+            }
             return 0;
         case WM_DESTROY:
             KillTimer(hwnd_, 1);

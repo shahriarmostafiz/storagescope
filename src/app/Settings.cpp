@@ -137,6 +137,7 @@ void Settings::Load() {
     b("rememberScan", rememberScan);
     b("autoUpdate", autoUpdate);
     b("firstRunDone", firstRunDone);
+    b("backgroundUpdates", backgroundUpdates);
     {
         std::string win;  // "x,y,w,h,maximized,page"
         int x, y, w, h, mx, pg;
@@ -205,9 +206,9 @@ void Settings::Save() const {
     }
     char extra[800];
     sprintf_s(extra,
-              "  \"keepHistory\": %s,\n  \"rememberScan\": %s,\n  \"autoUpdate\": %s,\n  \"firstRunDone\": %s,\n  \"lastFullScanDay\": %u,\n"
+              "  \"keepHistory\": %s,\n  \"rememberScan\": %s,\n  \"autoUpdate\": %s,\n  \"backgroundUpdates\": %s,\n  \"firstRunDone\": %s,\n  \"lastFullScanDay\": %u,\n"
               "  \"oldAge\": %u,\n  \"oldSize\": %u,\n  \"scanRatio\": %u,\n  \"searchFlags\": %u,\n  \"searchWhere\": %u,\n  \"searchKind\": %u,\n  \"searchType\": %u,\n  \"searchDate\": %u,\n  \"window\":\"%d,%d,%d,%d,%d,%d\",\n",
-              keepHistory ? "true" : "false", rememberScan ? "true" : "false", autoUpdate ? "true" : "false", firstRunDone ? "true" : "false",
+              keepHistory ? "true" : "false", rememberScan ? "true" : "false", autoUpdate ? "true" : "false", backgroundUpdates ? "true" : "false", firstRunDone ? "true" : "false",
               lastFullScanDay, oldAge, oldSize, scanRatio, searchFlags, searchWhere, searchKind, searchType, searchDate, winX, winY, winW, winH, maximized ? 1 : 0, lastPage);
     std::string j = std::string(buf) + extra + "  \"searchInclude\": \"" + Esc(searchInclude) + "\",\n  \"searchExclude\": \"" + Esc(searchExclude) +
                     "\",\n  \"searchScope\": \"" + Esc(Join(searchScope)) + "\",\n  \"searchSkip\": \"" + Esc(Join(searchSkip)) +
