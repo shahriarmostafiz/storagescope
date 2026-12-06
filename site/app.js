@@ -77,7 +77,7 @@
     text($("dl-info"), day(r.published_at) + " · " + mb(a.size) + " · " + OS);
     var oa = otherAsset(r);
     $("dl-other").href = oa ? oa.browser_download_url : "https://github.com/" + REPO + "/releases";
-    text($("dl-other"), isMac ? "Need Windows? Download the .exe" : "Need a Mac? Download the .dmg");
+    text($("dl-other"), isMac ? "Need Windows? Download the .exe" : "Need a Mac? Try the experimental .dmg");
     show($("dl-sha"), m ? "SHA-256: " + m[0] : "");
     var sa = (r.assets || []).filter(function (x) { return /\.sha256$/i.test(x.name) && x.name.indexOf(isMac ? "StorageScope-mac" : "StorageScope.exe") === 0; })[0];
     if (!m && sa) {
@@ -92,10 +92,10 @@
 
   if (isMac) {
     $("dl-main").textContent = "Download for Mac";
-    $("hero-eyebrow").textContent = "Free and open source for Mac";
-    $("hero-lead").textContent = "A small, private disk analyzer for Mac. No telemetry.";
-    $("dl-meta").textContent = "macOS 13 or newer. Apple Silicon and Intel.";
-    $("dl-info").textContent = "macOS 13 or newer. Open the dmg, drag StorageScope to Applications, then right-click it and choose Open the first time.";
+    $("hero-eyebrow").textContent = "Free and open source · experimental Mac version";
+    $("hero-lead").textContent = "A small, private disk analyzer. The Mac version is experimental and may lag behind Windows. No telemetry.";
+    $("dl-meta").textContent = "Experimental. macOS 13 or newer. Apple Silicon and Intel.";
+    $("dl-info").textContent = "Experimental, not notarized. Open the dmg and drag StorageScope to Applications. Open it once, then choose Open Anyway in System Settings > Privacy & Security.";
   }
 
   function render(list) {
@@ -115,30 +115,6 @@
     sel.disabled = rels.length < 2;
     sel.onchange = function () { select(parseInt(sel.value, 10)); };
     select(0);
-    updateCount(list);
-  }
-
-  // Download counter: sum of every release's .exe downloads. Hidden until it reaches 100, then shown and kept live
-  // (refreshed every 2 minutes while the tab is open, animated when it grows).
-  var MIN_COUNT = 100, shown = 0;
-  function total(list) {
-    var n = 0;
-    list.forEach(function (r) { (r.assets || []).forEach(function (a) { if (/\.(exe|dmg)$/i.test(a.name)) n += a.download_count || 0; }); });
-    return n;
-  }
-  function updateCount(list) {
-    var n = total(list), box = $("dl-count"), out = $("dl-count-n");
-    if (n < MIN_COUNT) { box.hidden = true; return; }
-    box.hidden = false;
-    var from = shown || n, start = null;
-    shown = n;
-    if (from === n || matchMedia("(prefers-reduced-motion: reduce)").matches) { text(out, n.toLocaleString()); return; }
-    (function step(ts) {
-      if (start === null) start = ts;
-      var p = Math.min(1, (ts - start) / 900);
-      text(out, Math.round(from + (n - from) * p).toLocaleString());
-      if (p < 1 && shown === n) requestAnimationFrame(step);
-    })(performance.now());
   }
 
   function fail(msg) {
@@ -146,15 +122,6 @@
     text($("dl-ver"), "Latest release");
     text($("dl-info"), msg || "Couldn't load the release list. Use the GitHub releases link below.");
   }
-
-  // Live count: ask again every 2 minutes while the tab is visible (30 requests an hour, under the 60 an unauthenticated visitor gets).
-  setInterval(function () {
-    if (document.hidden) return;
-    fetch("https://api.github.com/repos/" + REPO + "/releases?per_page=30", { headers: { Accept: "application/vnd.github+json" } })
-      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (d) { try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), d: d })); } catch (e) {} updateCount(d); })
-      .catch(function () {});
-  }, 120000);
 
   // Cache for 10 minutes: the unauthenticated GitHub API allows 60 requests per hour per visitor.
   var key = "ss-releases", cached = null;

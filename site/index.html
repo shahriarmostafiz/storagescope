@@ -3,8 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StorageScope - See what fills your disk. Clean it safely.</title>
-<meta name="description" content="StorageScope is a free, open source disk space analyzer and safe file cleaner for Windows. One small portable exe, no installer, no telemetry.">
+<title>StorageScope - Free disk space analyzer for Windows with fast file search</title>
+<meta name="description" content="StorageScope is a free, open source disk space analyzer for Windows. See what fills your drives, find files with in-memory search, and clean up safely. One portable exe, no account, no telemetry.">
+<link rel="canonical" href="https://shahriarmostafiz.github.io/storagescope/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="StorageScope - free disk space analyzer for Windows">
+<meta property="og:description" content="See what fills your disk, find files fast, and clean up safely. Free, open source, portable.">
+<meta property="og:url" content="https://shahriarmostafiz.github.io/storagescope/">
+<meta property="og:image" content="https://shahriarmostafiz.github.io/storagescope/img/treemap-light.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "StorageScope",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows 10, Windows 11",
+  "description": "Free, open source disk space analyzer with in-memory file search, large and duplicate file finding, and safe cleanup.",
+  "url": "https://shahriarmostafiz.github.io/storagescope/",
+  "downloadUrl": "https://github.com/shahriarmostafiz/storagescope/releases/latest",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
 <link rel="icon" href="favicon.ico">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -25,21 +46,31 @@
 
 <main id="top" tabindex="-1">
 
-<div class="page" id="page-home" data-title="StorageScope - See what fills your disk. Clean it safely.">
+<div class="page" id="page-home" data-title="StorageScope - Free disk space analyzer for Windows with fast file search">
 <section class="hero wrap">
   <div class="hero-text">
     <p class="eyebrow" id="hero-eyebrow">Free and open source for Windows</p>
-    <h1>See what fills your disk.<br>Clean it safely.</h1>
-    <p class="lead" id="hero-lead">A small, private disk analyzer for Windows. No installer, no telemetry.</p>
+    <h1>Find files. Understand your disk.<br>Clean safely.</h1>
+    <p class="lead" id="hero-lead">A lightweight, privacy-first storage analyzer for Windows with fast in-memory file search. See what uses your space, find what you need, and clean up without risk to your system.</p>
     <div class="cta">
       <a id="dl-main" class="btn primary" href="https://github.com/shahriarmostafiz/storagescope/releases/latest">Download for Windows</a>
+      <a class="btn" href="https://github.com/shahriarmostafiz/storagescope" target="_blank" rel="noopener noreferrer">View on GitHub</a>
       <a class="link" href="#/features">See features &rarr;</a>
     </div>
-    <p id="dl-meta" class="meta">Windows 10 and 11, 64-bit. One portable exe, under 1 MB.</p>
+    <p id="dl-meta" class="meta">Windows 10 and 11, 64-bit. One portable exe, about 1 MB.</p>
+    <p class="meta">Free. Open source. No account required.</p>
   </div>
   <div class="hero-shot">
     <img class="zoom only-light" tabindex="0" role="button" src="img/treemap-light.png" alt="StorageScope treemap showing the C: drive as colored folder cards with sizes" width="1550" height="660">
     <img class="zoom only-dark" tabindex="0" role="button" src="img/treemap-dark.png" alt="StorageScope treemap in dark mode" width="1550" height="660">
+  </div>
+</section>
+
+<section id="pillars" class="wrap" aria-label="What StorageScope does">
+  <div class="grid g3">
+    <article class="card"><h3>Find files fast</h3><p>Search everything your scan found by name, words, wildcards or regular expressions, with type, size and date filters. Searching reads the scan in memory, not your drive.</p></article>
+    <article class="card"><h3>Understand your disk</h3><p>A readable treemap, a sortable folder list, and pages for large, old and duplicate files show where the space went.</p></article>
+    <article class="card"><h3>Clean safely</h3><p>Windows and installed programs can't be deleted. Files go to the Recycle Bin by default, and permanent deletion asks twice.</p></article>
   </div>
 </section>
 
@@ -51,19 +82,19 @@
       <select id="ver" disabled><option>Loading releases...</option></select>
       <p class="dl-ver" id="dl-ver">Latest release</p>
       <p class="meta" id="dl-info">Windows 10 and 11, 64-bit. Portable: no installer, nothing to uninstall.</p>
+      <p class="meta">Built from the public source by <a href="https://github.com/shahriarmostafiz/storagescope/actions" target="_blank" rel="noopener noreferrer">GitHub Actions</a>. Not code-signed yet.</p>
       <p class="meta mono" id="dl-sha" hidden></p>
       <p class="meta" id="dl-notes" hidden></p>
       <p class="meta" id="dl-old" hidden></p>
     </div>
     <a id="dl-main2" class="btn primary big" href="https://github.com/shahriarmostafiz/storagescope/releases/latest">Download</a>
   </div>
-  <p class="meta dl-count" id="dl-count" hidden aria-live="polite"><span class="dot" aria-hidden="true"></span><strong id="dl-count-n">0</strong> downloads and counting</p>
-  <p class="meta"><a id="dl-other" href="https://github.com/shahriarmostafiz/storagescope/releases" target="_blank" rel="noopener noreferrer">Need a Mac? Download the .dmg</a> · <a href="https://github.com/shahriarmostafiz/storagescope/releases" target="_blank" rel="noopener noreferrer">All releases on GitHub</a> · <a href="#/run">Windows blocked it? See how to run it</a></p>
+  <p class="meta"><a id="dl-other" href="https://github.com/shahriarmostafiz/storagescope/releases" target="_blank" rel="noopener noreferrer">Need a Mac? Try the experimental .dmg</a> · <a href="https://github.com/shahriarmostafiz/storagescope/releases" target="_blank" rel="noopener noreferrer">All releases on GitHub</a> · <a href="#/run">Windows blocked it? See how to run it</a></p>
 </section>
 
 <section id="run" class="run wrap">
   <h2>Windows says it won't run?</h2>
-  <p class="sub">StorageScope is new and not code-signed yet, so Windows SmartScreen may warn you the first time. The file is safe to run. You can check it first (see below).</p>
+  <p class="sub">StorageScope is new and not code-signed yet, so Windows SmartScreen may warn you the first time. That warning means Windows doesn't know the publisher, not that it found a problem. Only continue if you downloaded the file from this page or the project's GitHub releases, and check it first (see below).</p>
   <ol class="steps">
     <li>
       <h3>1. Click "More info"</h3>
@@ -102,7 +133,7 @@
     </li>
   </ol>
   <h3>Want to check the file first?</h3>
-  <p class="meta">Compare the file with the SHA-256 shown in the download box. In PowerShell: <code>Get-FileHash StorageScope.exe</code>. The two values should match. The code is open on <a href="https://github.com/shahriarmostafiz/storagescope" target="_blank" rel="noopener noreferrer">GitHub</a>, and the app never sends your data anywhere.</p>
+  <p class="meta">Compare the file with the SHA-256 shown in the download box (each release also has a <code>.sha256</code> file). In PowerShell: <code>Get-FileHash StorageScope.exe</code>. The two values should match; if they don't, delete the file. Every release is built from the public source by <a href="https://github.com/shahriarmostafiz/storagescope/actions" target="_blank" rel="noopener noreferrer">GitHub Actions</a>, and you can also build it yourself (see the README). The app makes no network connections.</p>
   <p class="meta">Drawings above are illustrations of the Windows dialogs. Your Windows version may look slightly different.</p>
 </section>
 
@@ -112,7 +143,7 @@
 <section class="page-head wrap">
   <p class="eyebrow">Features</p>
   <h1>Everything you need to find and clear space</h1>
-  <p class="lead">Five views, one small exe. Scan once, then explore it the way that suits the question.</p>
+  <p class="lead">One small exe. Scan once, then search, browse and clean the results the way that suits the question.</p>
 </section>
 <section id="treemap" class="spot wrap">
   <div class="spot-text">
@@ -135,14 +166,16 @@
 <section id="whats-inside" class="wrap">
   <h2 class="center">What's inside</h2>
   <div class="grid">
+    <article class="card"><h3>Search</h3><p>Find files and folders by name, several words, "exact phrases", wildcards like <code>*.pdf</code>, or regular expressions. Filter by type, size, date and drive, and act on results right away.</p></article>
+    <article class="card"><h3>Duplicate Files</h3><p>Finds files with exactly the same content (compared by SHA-256). The oldest copy is kept as the original; each duplicate says which file it copies. Hard links count once, and <code>.git</code> folders are left alone.</p></article>
     <article class="card"><h3>Storage Analyzer</h3><p>A sortable folder tree with size, size on disk, share of parent, file and folder counts, and last modified. Click a column header to sort.</p></article>
-    <article class="card"><h3>Large Files</h3><p>Filter by minimum size, file type, and age to find the few files that take most of your space. Open the location or remove them from the same page.</p></article>
+    <article class="card"><h3>Large and Old Files</h3><p>Filter by drive, minimum size, file type, and age to find the few files that take most of your space, or what nobody has touched in months. Open the location or remove them from the same page.</p></article>
     <article class="card"><h3>Temporary Files</h3><p>Scan your temp folder and clean files older than 24 hours, 7 days, or 30 days. You see the recoverable space before anything is removed.</p></article>
     <article class="card"><h3>Recycle Bin manager</h3><p>List, restore, or permanently delete what is in the Recycle Bin.</p></article>
     <article class="card"><h3>Dashboard and trends</h3><p>Used and free space for every drive, plus how much it changed over the last days, and usage by file type.</p></article>
-    <article class="card"><h3>Remembers your last scan</h3><p>Results are there when you open the app and update as files change, so you rarely need to rescan. You can switch this off in Settings.</p></article>
+    <article class="card"><h3>Remembers your last scan</h3><p>Results are there when you open the app and update as files change, so you rarely need to rescan. A small tray helper notes changes while the app is closed. Both can be switched off in Settings.</p></article>
     <article class="card"><h3>Light, dark, and your accent</h3><p>Near-black text in light mode, a pure-black dark theme, follow Windows, and seven accent colors.</p></article>
-    <article class="card"><h3>Fast and small</h3><p>Native C++ with no runtime or framework. Scans with several worker threads and stays light on memory.</p></article>
+    <article class="card"><h3>Native and small</h3><p>Native C++ with no runtime or framework, about 1 MB on disk. Scans with several worker threads. The scan is held in memory for fast browsing and search: roughly half a gigabyte for two million files and folders.</p></article>
   </div>
 </section>
 
@@ -159,6 +192,17 @@
   </figure>
 </section>
 
+<section id="search" class="wrap">
+  <h2>How search works</h2>
+  <p class="sub">Search reads the results of your scan, not your drive.</p>
+  <div class="grid">
+    <article class="card"><h3>In plain words</h3><p>When StorageScope scans, it remembers every file and folder it finds. Search looks through that list in memory, so a query doesn't read your disk. Results reflect your latest scan plus the changes the app has tracked since. If a file you just made doesn't show up, refresh its folder or rescan.</p></article>
+    <article class="card"><h3>What is not searched</h3><p>Windows, Program Files and files marked as system files are never searched. App data (AppData, ProgramData) is left out by default; turn it on in Settings, where you can also hide hidden files. Folders you add to the ignore list are skipped too.</p></article>
+    <article class="card"><h3>For developers</h3><p>A normal scan builds a file tree in memory. The first search flattens it into one list of lower-case names, reused until a rescan or new files. Each query walks that list (skipping excluded folders in one step) and matches words, wildcards, regex and filters. There is no index that jumps to matches, so time grows with the number of files.</p></article>
+    <article class="card"><h3>Limits and freshness</h3><p>A query stops after 3 seconds and says so, and shows at most 50,000 results. While the app is open a watcher tracks changes; while it is closed the tray helper keeps a list for the next start. This is not an MFT index like Everything's: it costs a normal scan, but it also gives you sizes.</p></article>
+  </div>
+</section>
+
 <section id="safety" class="safety wrap">
   <h2 class="center">Built so you don't break your PC</h2>
   <p class="center sub">A cleaner is only useful if you can trust it. These are defaults, not options you have to find.</p>
@@ -167,30 +211,34 @@
     <article class="card"><h3>Recycle Bin by default</h3><p>"Move to Recycle Bin" is the main action. Permanent deletion is separate and asks for a second confirmation.</p></article>
     <article class="card"><h3>App data is hidden</h3><p>AppData and ProgramData are hidden from lists unless you turn them on in Settings, and always counted in sizes.</p></article>
     <article class="card"><h3>It runs as you</h3><p>No administrator rights and no services. It never asks for elevation.</p></article>
-    <article class="card"><h3>Private by design</h3><p>No network access and no telemetry. The saved scan stays on your PC in your local app data folder and can be cleared in Settings.</p></article>
+    <article class="card"><h3>Private by design</h3><p>No network connections, no telemetry, no account. What it stores stays on your PC (see "What does it store?" below).</p></article>
     <article class="card"><h3>Open to inspection</h3><p>MIT licensed with the build done in public by GitHub Actions. Check the SHA-256 against the published value.</p></article>
   </div>
 </section>
 
 <section id="faq" class="faq wrap">
   <h2 class="center">Questions</h2>
-  <details><summary>Mac says the app is from an unidentified developer. Is it safe?</summary>
-    <p>The Mac app is not notarized yet. Open the dmg, drag <b>StorageScope</b> to Applications, then right-click it, choose <b>Open</b>, and confirm. You only need to do this once. If macOS still refuses, run <code>xattr -dr com.apple.quarantine /Applications/StorageScope.app</code> in Terminal. For scanning the whole disk, give it Full Disk Access in System Settings &gt; Privacy &amp; Security.</p></details>
-  <details><summary>Windows says "Windows protected your PC". Is it safe?</summary>
-    <p>New and unsigned apps trigger SmartScreen. Releases are not code-signed yet (signing is in progress). Click <b>More info</b>, then <b>Run anyway</b>, or right-click the file, open Properties, and tick <b>Unblock</b>. You can compare the file with the published SHA-256: <code>certutil -hashfile StorageScope.exe SHA256</code>.</p></details>
+  <details><summary>Windows says "Windows protected your PC". What should I do?</summary>
+    <p>New and unsigned apps trigger SmartScreen; releases are not code-signed yet. First compare the file with the published SHA-256: <code>certutil -hashfile StorageScope.exe SHA256</code>. If it matches, click <b>More info</b>, then <b>Run anyway</b>, or right-click the file, open Properties, and tick <b>Unblock</b>. A matching checksum shows the file is the one GitHub built from the public source; it is not a security audit.</p></details>
   <details><summary>Does it delete anything on its own?</summary>
     <p>No. Nothing is removed until you select items and confirm. Moving to the Recycle Bin is the default, and permanent deletion needs a second confirmation.</p></details>
   <details><summary>Does it send my data anywhere?</summary>
-    <p>No. It makes no network connections. Settings, history, and the optional saved scan live in <code>%LOCALAPPDATA%\StorageScope</code>.</p></details>
+    <p>No. The app makes no network connections and has no telemetry or account. Everything it keeps stays in <code>%LOCALAPPDATA%\StorageScope</code> on your PC.</p></details>
+  <details><summary>What does it store?</summary>
+    <p>In <code>%LOCALAPPDATA%\StorageScope</code>: your settings; the saved scan (<code>lastscan.bin</code>: names, sizes and dates of scanned files and folders, never their contents); free space per drive per day for the Dashboard trend; a list of folders that changed while the app was closed (<code>changes.txt</code>, folder paths only); and a small log. Clear the saved scan or the history in Settings, or turn either off. Deleting the folder removes everything.</p></details>
+  <details><summary>What is the StorageScope icon in the tray?</summary>
+    <p>"Background updates", on by default: a second copy of the exe (a few MB, no scan in memory) that starts when you sign in to Windows and notes which folders change, so results are current when you open the app. It reads only folder change notices, never file contents, and sends nothing anywhere. Turn it off in Settings or from its tray menu (<b>Turn off background updates</b>); <b>Pause until next sign-in</b> stops it for now.</p></details>
   <details><summary>How do I uninstall it?</summary>
-    <p>Delete the exe. To remove its saved data too, delete the <code>StorageScope</code> folder in <code>%LOCALAPPDATA%</code>.</p></details>
-  <details><summary>Which Windows versions work?</summary>
-    <p>Windows 10 and 11, 64-bit.</p></details>
+    <p>Turn off background updates in Settings (this removes its sign-in entry), then delete the exe. To remove its saved data too, delete the <code>StorageScope</code> folder in <code>%LOCALAPPDATA%</code>.</p></details>
+  <details><summary>Which systems work?</summary>
+    <p>Windows 10 and 11, 64-bit, is the supported platform. A Mac version (macOS 13 or newer) is <b>experimental</b>: it may lag behind the Windows release and is not notarized by Apple.</p></details>
+  <details><summary>Mac: "Apple could not verify StorageScope". How do I open it?</summary>
+    <p>The experimental Mac app is not notarized. Open the dmg and drag <b>StorageScope</b> to Applications. Try to open it once, then go to <b>System Settings &gt; Privacy &amp; Security</b>, scroll down, and click <b>Open Anyway</b> next to the StorageScope message (on older macOS, right-click the app and choose <b>Open</b>). To scan the whole disk, give it Full Disk Access on the same settings page.</p></details>
 </section>
 
 <section class="band wrap">
   <h2>Try it on your own drives</h2>
-  <p class="lead">Free, portable, and under 1 MB.</p>
+  <p class="lead">Free, portable, and about 1 MB. No account required.</p>
   <div class="cta"><a class="btn primary big" href="#/download">Go to download</a></div>
 </section>
 </div>

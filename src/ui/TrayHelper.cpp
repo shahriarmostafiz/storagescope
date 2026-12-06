@@ -399,9 +399,9 @@ void Apply(bool on) {
         std::wstring exe = ExePath(), cmd = L"\"" + exe + L"\" /tray";
         STARTUPINFOW si{sizeof si};
         PROCESS_INFORMATION pi{};
-        // Break away from a job the app may run in (a launcher that ends its job would take the helper with it).
-        BOOL ok = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS | CREATE_BREAKAWAY_FROM_JOB, nullptr, nullptr, &si, &pi);
-        if (!ok) ok = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, nullptr, &si, &pi);
+        // No CREATE_BREAKAWAY_FROM_JOB: escaping job objects is a sandbox-evasion pattern that antivirus engines flag.
+        // shortcut: if a launcher kills its job on exit the helper dies too; it restarts at the next sign-in.
+        BOOL ok = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, FALSE, DETACHED_PROCESS, nullptr, nullptr, &si, &pi);
         if (ok) {
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);

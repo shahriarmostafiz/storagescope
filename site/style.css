@@ -71,6 +71,8 @@ img{display:block}
 .ticks b{color:var(--text);font-weight:600}
 .spot-shot{margin-top:2.2rem}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:36px 56px;margin-top:2rem}
+.grid.g3{grid-template-columns:repeat(3,1fr);gap:36px 40px}
+#pillars{padding-block:24px 8px}
 .card{border-top:1px solid var(--line);padding-top:16px}
 .card h3{margin-bottom:.3em}
 .card p{margin:0;color:var(--muted);font-size:.95rem}
@@ -82,10 +84,6 @@ img{display:block}
 
 /* download */
 .dl-box{display:flex;justify-content:space-between;align-items:center;gap:20px;border-block:1px solid var(--line);padding:28px 0;margin-top:1.6rem}
-.dl-count{display:flex;align-items:center;gap:8px;font-size:1rem;color:var(--text)}
-.dl-count .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.3}}
-@media (prefers-reduced-motion:reduce){.dl-count .dot{animation:none}}
 .dl-ver{font-size:1.25rem;font-weight:600;margin:0}
 .download h3{margin-top:2.4rem}
 .older{list-style:none;padding:0;margin:0 0 1rem}
@@ -113,7 +111,7 @@ img.zoom{cursor:zoom-in}
 @media (max-width:720px){
   section{padding-block:48px}
   .hero{padding-block:48px 24px}
-  .grid{grid-template-columns:1fr;gap:28px}
+  .grid,.grid.g3{grid-template-columns:1fr;gap:28px}
   .nav nav{gap:14px}
   .nav nav a[href^="http"]{display:none}
   .dl-box{flex-direction:column;align-items:flex-start}
