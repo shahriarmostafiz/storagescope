@@ -1,29 +1,35 @@
 # StorageScope
 
-A small native Windows desktop tool that shows where your disk space went and lets you remove
-things safely. Plain C++20 and Win32: no frameworks, no runtime, no network access, no telemetry.
-Working name; the product name appears only in `CMakeLists.txt`, the window title/class names in
-`src/ui/MainWindow.cpp`, `resources/app.manifest`, and the `%LOCALAPPDATA%\StorageScope` folder
-name in `src/app/Settings.cpp`.
+**Find files. Understand your disk. Clean safely.**
+A free, open-source disk space analyzer for Windows 10 and 11. One portable exe of about 1 MB: no installer, no account, no telemetry.
 
-* Release EXE: **~0.46 MB** (static CRT, one file, icon embedded). Idle RAM after start: ~18 MB.
-* Look: light (black text), pure-black dark, or follow Windows, plus a choice of seven accent colours (Settings > Appearance); larger UI font; rounded, anti-aliased controls and check boxes; long hints live in small "i" tooltips instead of lines of text; Mica title bar on Windows 11.
-* Runs as a normal user (`asInvoker`). It never asks for elevation.
+### [Download for Windows](https://github.com/shahriarmostafiz/storagescope/releases/latest) · [Website](https://shahriarmostafiz.github.io/storagescope/) · [Changelog](CHANGELOG.md)
+
+![StorageScope treemap](site/img/treemap-dark.png)
+
+## Features
+
+* **See what fills your disk:** treemap, folder browser with sizes, biggest files and folders, usage by file type.
+* **Search:** names, "exact phrases", wildcards and regular expressions, with type, size, date and drive filters. It searches the results of your last scan in memory, not the drive.
+* **Find waste:** large files, old files, duplicate files (compared by content), temporary files and browser caches.
+* **Clean safely:** the Recycle Bin is the default, permanent deletion asks twice, and Windows and Program Files cannot be deleted.
+* **Private:** no network connections. What it stores stays on your PC.
 
 ## Running the downloaded exe
 
-The exe is not code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info**, then
-**Run anyway**, or right-click the file, choose Properties and tick **Unblock**. Compare the file with the published
-SHA-256 (`certutil -hashfile StorageScope.exe SHA256`) if you want to confirm it is the release build.
+The exe is not code-signed, so Windows SmartScreen may show "Windows protected your PC". First check that the file is the
+release build: compare `certutil -hashfile StorageScope.exe SHA256` with the `.sha256` file of the release. If it matches,
+click **More info**, then **Run anyway**, or right-click the file, choose Properties and tick **Unblock**.
+A matching checksum is not a security audit; you can also build the program yourself (see [Build](#build)).
 
-## Code signing policy and privacy
+## Privacy and releases
 
-Free code signing provided by [SignPath.io](https://signpath.io), certificate by
-[SignPath Foundation](https://signpath.org) (once the project is approved; until then releases are unsigned).
-Signed releases are built from this repository by the GitHub Actions workflow in `.github/workflows/build.yml`.
-
-Privacy: StorageScope makes no network connections and sends no data anywhere. Everything it stores stays in
+StorageScope makes no network connections and sends no data anywhere. Everything it stores stays in
 `%LOCALAPPDATA%\StorageScope` on your PC (see "Remembered scan and automatic updates" and "Logs and settings").
+A small tray helper starts when you sign in, to note file changes while the app is closed; turn it off in Settings.
+
+Releases are built from this repository by the GitHub Actions workflow in `.github/workflows/build.yml`.
+A Mac version exists under `mac/` and is experimental.
 
 Licensed under the [MIT License](LICENSE).
 
@@ -65,10 +71,13 @@ Visual Studio: *File > Open > CMake...* and pick `CMakeLists.txt`, or open the g
 |---|---|
 | Dashboard | Mounted drives as cards (used / free / total, SSD/HDD, type, and how free space changed vs. about a week ago). Scan Selected Drive, Scan Folder, Scan All Local Drives (manual scanning always works; see "Remembered scan and automatic updates"). A **Recycle Bin** row shows its size (emptying it is done on the Recycle Bin page). After a scan: **usage by file type** (stacked bar + legend), the **10 biggest folders** (by the files directly inside them) and the **10 biggest files**; double-click one to jump to it. At launch these come from the saved scan immediately, and they are recomputed after every change (a deleted or auto-detected change removes/updates the entries at once). |
 | Storage Analyzer | Browse the scan like a file manager: size, size on disk, % of parent bar, file/folder counts, modified, status. Sort any column, breadcrumb, search, context menu, multi-select, delete. |
+| Search | Files and folders of the last scan by words, "exact phrases", wildcards or regular expressions; filters for type, size, date, drive and folders. Best match first, at most 50,000 results, 3-second limit. System files, Windows and Program Files are not searched; app data only with "Show app data". |
 | Treemap | Icon cards for the current folder, biggest first (scrolls). Each card has an icon, name, size, share of the folder and a share bar, coloured by type (folders blue, files by category; a legend explains the colours). Click selects, double-click enters a folder, right-click for Open in Analyzer / Open File Location / Add to Basket. |
-| Large Files | Thresholds 100 MB / 500 MB / 1 GB / 5 GB / custom, type filter (videos, pictures, audio, archives, disk images, installers, documents, other), a **last-modified** filter (older than 6 months / 1 year / 2 years), sorting, Refresh. Extension never implies "safe to delete". |
+| Large Files | A **Drive** filter when several drives are scanned. Thresholds 100 MB / 500 MB / 1 GB / 5 GB / custom, type filter (videos, pictures, audio, archives, disk images, installers, documents, other), a **last-modified** filter (older than 6 months / 1 year / 2 years), sorting, Refresh. Extension never implies "safe to delete". |
+| Old Files | Files not modified for a chosen time, above a chosen size, with the same actions as Large Files. |
 | Duplicate Files | Finds files with exactly the same content among the files of the scan: same size first, then a SHA-256 of the first and last 64 KB, then of the whole file, so only files that already look alike are read in full (one reader on a hard disk, up to 4 on solid-state). Minimum size (100 KB / 1 MB / 10 MB / 100 MB) and type filter, progress with Stop. Results are groups: the **oldest file of each group is the original** and is kept; every copy is ticked and its **Duplicate of** column names the original. **Keep This One** makes another file the original. An original has no tick box and can never be deleted from this page, so one copy always stays; right before deleting, every copy and its original is checked again (same size and write time as when it was compared), and nothing is removed if one changed. Locked files, links, cloud "online only" files (reading one would download it) and files that change while being read are skipped, and the result line says how many. Windows, Program Files and the insides of `.git`, `.svn` and `.hg` folders are never listed. Two names of the same file (a hard link) count as one file. Files the scan marks as reparse points (links, cloud placeholders, and files compressed with Compact OS) are not in the scan's file list, so they are not compared. |
 | Temporary Files | Scans user temp locations, age filter (24 h / 7 d / 30 d / all eligible), checkbox categories, per-file failure handling. |
+| Cache Files | Browser (Chrome, Edge, Brave, Firefox), web and error-report caches, cleaned like temporary files. |
 | Recycle Bin | The Windows Recycle Bin of all drives, read through the shell: name, original location, size, date deleted. Tick items (or highlight them), then **Restore Selected** (Windows asks about name conflicts), **Delete Permanently...** (confirmed; cannot be undone) or **Empty Recycle Bin** (all three run in the background, so the window stays responsive). Select All / Clear Selection, Ctrl+A, Esc, Delete and F5 work too. |
 | Settings | Theme and accent colour, show hidden files, **show app data** (off by default: the `AppData` and `ProgramData` folders are left out of every list, the Treemap and the Dashboard top lists, while their sizes still count in totals. They stay visible **view only**: the Dashboard has an "App data" panel with the total and the five biggest app folders, and the Treemap shows a locked grey card where a folder holds app data (it cannot be selected, opened or deleted)), delete confirmations, default temp age, worker count, Open Logs, and an **ignore list** of folders/drives (several can be added at once). Scans skip ignored folders completely, so nothing inside them is counted or shown; adding one hides it from the current results immediately, removing one brings it back after the next scan. An ignored drive is skipped by "Scan All Local Drives" and refused when scanned directly. |
 
@@ -206,8 +215,8 @@ Only existing, validated folders named `Temp` / `Tmp` / `CrashDumps` inside the 
 eligible only if both its write and creation time are older than the chosen age (default 24 hours); "all eligible"
 still keeps anything touched in the last minute. Locked files are skipped and counted, directories are never followed
 through reparse points, and empty old directories are removed. Cleaning is a permanent delete (Recycle Bin makes no
-sense for temp files) and the folder is re-validated right before deleting. No registry, WinSxS, driver store, browser
-or restore-point cleaning exists.
+sense for temp files) and the folder is re-validated right before deleting. Browser and web caches are cleaned only from
+the Cache Files page. No registry, WinSxS, driver store or restore-point cleaning exists.
 
 ### Logs and settings
 
@@ -217,7 +226,7 @@ persisted in `lastscan.bin` (file and folder names; see "Remembered scan and aut
 
 ## Verification (Windows 11 x64, MSVC 14.29, Release, this machine)
 
-Automated (`StorageScopeTests.exe`, 341 checks, all passing, including the Recycle Bin listing and purge, the ignore list, settings persistence, file categories, scan statistics, the free-space history, the saved-scan round trip and corrupt-file rejection, incremental tree updates checked against a fresh scan (an ignored folder stays out of re-listings; a re-listed parent does not hide unread changes in a sub-folder), the folder-time re-check and the change watcher; cancellation tests use a generated folder tree, so results do not depend on the machine): path canonicalisation, the refresh-folder subtree swap, every protection rule incl. `..`,
+Automated (`StorageScopeTests.exe`, 391 checks, all passing, including the Recycle Bin listing and purge, the ignore list, settings persistence, file categories, scan statistics, the free-space history, the saved-scan round trip and corrupt-file rejection, incremental tree updates checked against a fresh scan (an ignored folder stays out of re-listings; a re-listed parent does not hide unread changes in a sub-folder), the folder-time re-check and the change watcher; cancellation tests use a generated folder tree, so results do not depend on the machine): path canonicalisation, the refresh-folder subtree swap, every protection rule incl. `..`,
 case, trailing slashes, `%SystemRoot%`, 8.3 names, ADS, `\\?\`, long and Unicode paths, junction to `System32`;
 scanner totals on a tree with Unicode folders, a >300-char path and a junction (target not counted); inaccessible and
 missing roots; cancellation (1 ms before start, ~400 ms mid-scan) with worker threads gone afterwards; permanent delete
@@ -243,7 +252,7 @@ folder was cleaned); dark mode; testing on a mechanical disk or in a mixed-DPI s
 * Version 1 uses directory enumeration only. The `IScanner` interface is where an MFT/USN scanner would plug in.
 * "Skip reparse points" and "Skip inaccessible folders" are always on (shown disabled in Settings). Cloud-placeholder
   directories that are reparse points are not entered.
-* Search matches names (or the full path if the query contains `\` or `:`) and shows at most 20,000 hits.
+* The Storage Analyzer's quick search box matches names (or the full path if the query contains `\` or `:`) and shows at most 20,000 hits.
 * Automatic updates catch added, removed and renamed entries, and file size changes seen by the watcher while the app is
   open. A file that grew while the app was closed, without any entry being added or removed in its folder, keeps its old
   size until the next full scan (hence the automatic rescan after 7 days) or Refresh. Heavy churn (more events than the
