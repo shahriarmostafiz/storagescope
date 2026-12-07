@@ -58,6 +58,14 @@
   function $(id) { return document.getElementById(id); }
   function text(el, s) { el.textContent = s; }
   function show(el, s) { if (s) { text(el, s); el.hidden = false; } else el.hidden = true; }
+  // Files seen with no detections on VirusTotal. Add a release's SHA-256 after scanning it; others get no link.
+  var VT_CLEAN = ["07379a0c62f75cd3fe80b798d25c23eff32528831d4dbf9e5a7ef524d354d84d"]; // v2.2.1 exe
+  function sha(h) {
+    show($("dl-sha"), h ? "SHA-256: " + h : "");
+    var ok = VT_CLEAN.indexOf(h.toLowerCase()) >= 0;
+    $("dl-vt").hidden = !ok;
+    if (ok) $("dl-vt").firstChild.href = "https://www.virustotal.com/gui/file/" + h.toLowerCase();
+  }
 
   // Short plain-text description from the release notes (no HTML is ever inserted from GitHub data).
   function notes(body) {
@@ -78,12 +86,12 @@
     var oa = otherAsset(r);
     $("dl-other").href = oa ? oa.browser_download_url : "https://github.com/" + REPO + "/releases";
     text($("dl-other"), isMac ? "Need Windows? Download the .exe" : "Need a Mac? Try the experimental .dmg");
-    show($("dl-sha"), m ? "SHA-256: " + m[0] : "");
+    sha(m ? m[0] : "");
     var sa = (r.assets || []).filter(function (x) { return /\.sha256$/i.test(x.name) && x.name.indexOf(isMac ? "StorageScope-mac" : "StorageScope.exe") === 0; })[0];
     if (!m && sa) {
       fetch(sa.browser_download_url).then(function (x) { return x.text(); }).then(function (t) {
         var h = /[a-f0-9]{64}/i.exec(t);
-        if (h && rels[parseInt($("ver").value, 10)] === r) show($("dl-sha"), "SHA-256: " + h[0]);
+        if (h && rels[parseInt($("ver").value, 10)] === r) sha(h[0]);
       }).catch(function () {});
     }
     show($("dl-notes"), notes(r.body));
