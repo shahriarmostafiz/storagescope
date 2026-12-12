@@ -147,3 +147,5 @@ img.zoom{cursor:zoom-in}
 .win-check::after{content:"";position:absolute;left:3px;top:0;width:3px;height:7px;border:solid #1c5fa8;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .hot{outline:2px solid #e0245e;outline-offset:2px;border-radius:2px}
 @media (max-width:720px){.steps{grid-template-columns:1fr}}
+
+.demo video{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#000}

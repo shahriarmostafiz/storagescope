@@ -1,0 +1,157 @@
+WEBVTT
+
+00:00.350 --> 00:00.570
+Hi!
+
+00:00.570 --> 00:07.533
+This is StorageScope, a free, open source app that shows you what's filling up your Windows PC.
+
+00:07.533 --> 00:08.999
+It's one small file.
+
+00:08.999 --> 00:11.785
+No installer, no account, no tracking.
+
+00:12.685 --> 00:14.443
+You start on the dashboard.
+
+00:14.443 --> 00:20.044
+Here are your drives, how full they are, and what kinds of files are taking the space.
+
+00:20.044 --> 00:22.845
+Just pick a drive or a folder, and scan it.
+
+00:22.845 --> 00:26.231
+By the way, everything you'll see uses sample files.
+
+00:27.131 --> 00:29.499
+Storage Analyzer is where you dig in.
+
+00:29.499 --> 00:35.707
+Your folders are listed from biggest to smallest, so you can see right away where the space went.
+
+00:36.607 --> 00:39.184
+Double-click a folder to look inside.
+
+00:39.184 --> 00:43.711
+Here in Downloads, a single video takes up almost half the space!
+
+00:44.611 --> 00:48.872
+From here you can open things, or send them to the Recycle Bin.
+
+00:48.872 --> 00:54.147
+Or drop them into a basket, keep browsing, and delete them all together later.
+
+00:55.047 --> 00:56.753
+Prefer something visual?
+
+00:56.753 --> 01:03.218
+The treemap shows the same scan as cards, biggest first, so large folders really stand out.
+
+01:04.118 --> 01:06.017
+Looking for a particular file?
+
+01:06.017 --> 01:11.841
+Search uses your last scan, so you don't have to sit and wait while the drive is read again.
+
+01:12.741 --> 01:17.918
+You can type a few words, use wildcards, or even regular expressions.
+
+01:17.918 --> 01:21.594
+Then narrow it down by type, size, date or drive.
+
+01:22.494 --> 01:23.733
+Now, Large Files.
+
+01:23.733 --> 01:27.523
+This is probably the quickest way to get space back.
+
+01:27.523 --> 01:31.241
+Choose how big, what type, which drive, or how old.
+
+01:32.141 --> 01:34.573
+Tick the files you don't need anymore.
+
+01:34.573 --> 01:36.813
+Do take a quick look first, though.
+
+01:36.813 --> 01:39.245
+A big file isn't always a useless one.
+
+01:40.145 --> 01:42.473
+Usually you'd use the Recycle Bin.
+
+01:42.473 --> 01:48.977
+But if you delete something permanently, StorageScope warns you first, because there's no undo.
+
+01:49.877 --> 01:50.737
+And it's gone.
+
+01:50.737 --> 01:54.549
+The list updates, and you can see how much space you got back.
+
+01:55.449 --> 01:58.674
+Old Files shows what you haven't changed in months.
+
+01:58.674 --> 02:02.531
+It's great for finding those forgotten downloads and backups.
+
+02:03.431 --> 02:08.941
+Duplicate Files compares what's actually inside each file, not just the name.
+
+02:08.941 --> 02:13.736
+It keeps the oldest one as the original, and ticks only the copies.
+
+02:14.635 --> 02:19.587
+Temporary Files finds leftovers and crash dumps in your user folders.
+
+02:19.587 --> 02:23.318
+By default, it only picks up files older than a day.
+
+02:24.218 --> 02:28.429
+Before anything happens, you can check what's going to be removed.
+
+02:28.429 --> 02:31.045
+Files that are in use are simply skipped.
+
+02:31.945 --> 02:36.745
+When it's done, you get a clear summary of what was freed, and what was left alone.
+
+02:37.645 --> 02:43.444
+Then there's Cache Files, for the Windows web cache, plus Chrome, Edge, Brave and Firefox.
+
+02:43.444 --> 02:47.117
+Close your browser first, and you'll get the best result.
+
+02:48.017 --> 02:51.750
+Don't worry, your browser builds its cache again as you use it.
+
+02:52.650 --> 02:59.801
+In Settings, you can choose light or dark, pick an accent color, and decide how careful deleting should be.
+
+02:59.801 --> 03:02.741
+Windows system folders are always protected.
+
+03:03.641 --> 03:08.400
+And if there are folders you'd rather leave out, add them to the ignore list.
+
+03:08.400 --> 03:10.873
+They won't be scanned, counted or shown.
+
+03:11.773 --> 03:14.527
+StorageScope never connects to the internet.
+
+03:14.527 --> 03:22.226
+A small tray helper can keep your results fresh while the app is closed, and if you'd rather not have it, just turn it off.
+
+03:23.126 --> 03:24.742
+So that's StorageScope.
+
+03:24.742 --> 03:28.887
+Find your files, understand your disk, and clean up safely.
+
+03:28.887 --> 03:30.292
+It's free on GitHub.
+
+03:30.292 --> 03:31.275
+Give it a try!
