@@ -90,6 +90,7 @@ jobs:
           set -o pipefail
           swift test 2>&1 | tee test.log || {
             grep "error:" test.log | sort -u | head -10 | sed "s/^/::error::/"
+            grep "Test Case.*started" test.log | tail -1 | sed "s/^/::error::last test started: /"
             exit 1
           }
 

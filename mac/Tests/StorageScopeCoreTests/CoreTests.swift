@@ -257,7 +257,8 @@ final class CoreTests: XCTestCase {
         try fm.linkItem(atPath: d + "/links/orig.bin", toPath: d + "/links/hard.bin")
         try fm.createSymbolicLink(atPath: d + "/links/sym.bin", withDestinationPath: d + "/links/orig.bin")
         try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -50 * 86_400)], ofItemAtPath: d + "/links/orig.bin")  // the oldest of all
-        let withLinks = DuplicateFinder.candidates(root: scan().find(path: d)!, minSize: 1)
+        let rescanned = scan()  // Node.parent is not retained: the root must outlive every use of its nodes
+        let withLinks = DuplicateFinder.candidates(root: rescanned.find(path: d)!, minSize: 1)
         let linked = DuplicateFinder.find(withLinks, threads: 2)
         let names = linked.first?.map { $0.node.name } ?? []
         XCTAssertEqual(names.count, 4)  // one name of the linked file, plus one.bin, two.bin and three.bin
@@ -277,5 +278,6 @@ final class CoreTests: XCTestCase {
         let stopped = DuplicateFinder.Cancel()
         stopped.cancel()
         XCTAssertTrue(DuplicateFinder.find(files, cancel: stopped).isEmpty)
+        withExtendedLifetime((root, rescanned)) {}
     }
 }
