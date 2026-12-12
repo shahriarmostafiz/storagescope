@@ -83,9 +83,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Failures are repeated as annotations, readable on the run page and through the API without opening the log.
       - name: Test
         working-directory: mac
-        run: swift test
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log || {
+            grep "error:" test.log | sort -u | head -10 | sed "s/^/::error::/"
+            exit 1
+          }
 
       - name: Build app and dmg
         working-directory: mac
