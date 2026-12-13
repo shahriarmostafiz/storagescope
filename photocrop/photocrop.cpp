@@ -12,7 +12,7 @@
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
 // ---------------------------------------------------------------- UI
-enum { ID_SRC = 1, ID_DST, ID_DETECT, ID_AUTOCROP, ID_APPLY, ID_PREV, ID_NEXT, ID_CONFIRM, ID_NEXTCHK, ID_SAVEONE, ID_SAVEALL, ID_LIST, ID_CANCEL, ID_FALL, ID_FDONE, ID_FREVIEW, ID_FMISSING, ID_SHAPE };  // ID_FALL..ID_FMISSING: the filter tabs above the list
+enum { ID_SRC = 1, ID_DST, ID_DETECT, ID_AUTOCROP, ID_APPLY, ID_PREV, ID_NEXT, ID_CONFIRM, ID_NEXTCHK, ID_SAVEONE, ID_SAVEALL, ID_LIST, ID_CANCEL, ID_FALL, ID_FDONE, ID_FREVIEW, ID_FMISSING, ID_SHAPE, ID_VPHOTO, ID_VNAME };  // ID_FALL..ID_FMISSING: the filter tabs above the list
 enum { M_NONE, M_NEW, M_MOVE, M_SIZE, M_CORNER };  // selection drag modes (M_CORNER: one corner of a free shape; g_mask holds which)
 enum { WM_JOBDONE = WM_APP + 1 };
 
@@ -36,7 +36,10 @@ int g_dispW = 0, g_dispH = 0;
 std::wstring g_note;
 Sel g_sel;              // box shown for the current image
 bool g_unconf = false;  // shown box is only a starting guess
-Sel g_last;             // last box the user confirmed; offered on images that have none
+std::vector<Sel> g_cands;  // the name finder's best places for the current image (key N steps through them)
+int g_candIdx = 0;
+Sel g_lastB[2];         // last box the user confirmed (photo, name); offered on images that have none
+bool g_nameView = false;  // the canvas edits the name box instead of the photo box
 int g_mode = M_NONE, g_mask = 0;
 bool g_changed = false;
 double g_ax, g_ay;
@@ -47,19 +50,32 @@ Job g_job;
 std::thread g_ctrl;
 
 HWND Ctl(int id) { return GetDlgItem(g_wnd, id); }
+BoxRef CurBox(Item& i) { return BoxOf(i, g_nameView); }  // the box the canvas is editing
+fs::path PhotoDir() { return g_namesOn ? g_dst / L"photo" : g_dst; }  // with names on: <dst>\photo and <dst>\sign
+fs::path NameDir() { return g_dst / L"sign"; }
 void SaveState();
 
 bool PickFolder(HWND h, fs::path& out, const wchar_t* title) {
-    BROWSEINFOW bi{};
-    bi.hwndOwner = h;
-    bi.lpszTitle = title;
-    bi.ulFlags = BIF_NEWDIALOGSTYLE | BIF_RETURNONLYFSDIRS;
-    PIDLIST_ABSOLUTE p = SHBrowseForFolderW(&bi);
-    if (!p) return false;
-    wchar_t b[MAX_PATH];
-    bool ok = SHGetPathFromIDListW(p, b);
-    CoTaskMemFree(p);
-    if (ok) out = b;
+    // The same folder dialog as Explorer: address bar (paste a path there), search, quick-access sidebar.
+    IFileOpenDialog* dlg = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) return false;
+    DWORD opt = 0;
+    dlg->GetOptions(&opt);
+    dlg->SetOptions(opt | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dlg->SetTitle(title);
+    std::error_code ec;
+    if (!out.empty() && fs::is_directory(out, ec)) {  // open where the last choice was
+        IShellItem* si = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(out.c_str(), nullptr, IID_PPV_ARGS(&si)))) { dlg->SetFolder(si); si->Release(); }
+    }
+    bool ok = false;
+    if (SUCCEEDED(dlg->Show(h))) {
+        IShellItem* it = nullptr;
+        PWSTR name = nullptr;
+        if (SUCCEEDED(dlg->GetResult(&it)) && SUCCEEDED(it->GetDisplayName(SIGDN_FILESYSPATH, &name))) { out = name; ok = true; CoTaskMemFree(name); }
+        if (it) it->Release();
+    }
+    dlg->Release();
     return ok;
 }
 
@@ -70,9 +86,13 @@ Counts Count() {
     Counts c;
     c.n = (int)g_items.size();
     for (auto& i : g_items) {
-        c.box += i.sel.has; c.check += NeedsCheck(i); c.saved += i.saved;
-        c.pending += i.sel.has && !i.saved && (i.src == S_AUTO || i.src == S_USER);
-        c.guessPending += i.sel.has && !i.saved && i.src == S_GUESS;
+        for (int nm = 0; nm <= (g_namesOn ? 1 : 0); nm++) {
+            auto b = BoxOf(i, nm);
+            c.box += b.sel.has;
+            c.pending += b.sel.has && !b.saved && (b.src == S_AUTO || b.src == S_USER);
+            c.guessPending += b.sel.has && !b.saved && b.src == S_GUESS;
+        }
+        c.check += NeedsCheck(i); c.saved += i.saved && (!g_namesOn || i.nsaved);
         FileStatus s = StatusOf(i);
         c.done += s == ST_DONE; c.review += s == ST_REVIEW; c.missing += s == ST_MISSING;
     }
@@ -153,6 +173,8 @@ void UpdateUi() {
     en(ID_CONFIRM, g_img && g_sel.has);
     en(ID_NEXTCHK, c.check > 0);
     en(ID_SHAPE, g_img && g_sel.has);
+    en(ID_VPHOTO, has); en(ID_VNAME, has);
+    InvalidateRect(Ctl(ID_VPHOTO), nullptr, FALSE); InvalidateRect(Ctl(ID_VNAME), nullptr, FALSE);  // they show which box is edited
     en(ID_SAVEONE, picked >= 2 || (g_img && g_sel.has));
     en(ID_SAVEALL, c.box > 0);
     SetText(ID_APPLY, picked >= 2 ? L"Copy box to " + std::to_wstring(picked) + L" selected" : L"Copy box to unchecked");
@@ -171,6 +193,7 @@ void UpdateUi() {
 void LoadCurrent(bool syncList = true) {
     g_img.reset();
     g_disp.reset();
+    g_cands.clear();
     g_changed = false;
     if (g_idx >= 0 && g_idx < (int)g_items.size()) {
         {   // load, copy into memory and close the file, so the scan can still be moved or deleted in Explorer
@@ -186,8 +209,9 @@ void LoadCurrent(bool syncList = true) {
             }
         }
         const Item& it = g_items[g_idx];
-        if (it.sel.has) { g_sel = it.sel; g_unconf = it.src == S_GUESS; }
-        else { g_sel = g_last; g_unconf = true; }  // offer the last confirmed box as a starting point
+        auto b = BoxOf(it, g_nameView);
+        if (b.sel.has) { g_sel = b.sel; g_unconf = b.src == S_GUESS; }
+        else { g_sel = g_lastB[g_nameView]; g_unconf = true; }  // offer the last confirmed box as a starting point
         if (syncList) SelectRow(g_idx);
     } else g_sel = Sel();
     g_note.clear();
@@ -200,6 +224,12 @@ void Go(int i) {
     g_idx = i;
     if (RowOf(i) < 0 && g_filter != 0) { g_filter = 0; FillList(); }  // the filter hides this image: switch to All so it is shown
     LoadCurrent();
+}
+
+// Opens an image found by FindCheck, on the box (photo or name) that needs the look.
+void GoCheck(int i) {
+    if (g_namesOn && i >= 0 && i < (int)g_items.size()) g_nameView = !NeedsCheck(g_items[i], false) && NeedsCheck(g_items[i], true);
+    Go(i);
 }
 
 // Previous / next image in the order the list shows (so a filter tab steps only through its own images).
@@ -223,15 +253,30 @@ int FindCheck(int from) {
 
 void Commit() {  // the current box becomes this image's confirmed box
     if (g_idx < 0 || !g_sel.has) return;
-    Item& it = g_items[g_idx];
-    it.sel = g_sel; it.src = S_USER; it.saved = false; it.failed = false;
-    g_last = g_sel; g_unconf = false;
+    BoxRef b = CurBox(g_items[g_idx]);
+    b.sel = g_sel; b.src = S_USER; b.saved = false; b.failed = false;
+    g_lastB[g_nameView] = g_sel; g_unconf = false;
     UpdateListItem(g_idx);
     SaveState();
 }
 
 // "Free shape": switch the box between a plain rectangle and four free corners (like a document scanner),
 // so a photo that sits crooked on the scan is straightened when it is exported.
+// Key N in the Name view: jump to the finder's next best place for the name (the first press shows its 2nd choice).
+// Like any guess it is only kept when you press Enter.
+void NextGuess() {
+    if (!g_nameView || !g_img || g_busy) return;
+    if (g_cands.empty()) {
+        double z;
+        if (!FindNames(*g_img, g_cands, z, 4)) { g_note = L"No other place found."; UpdateUi(); return; }
+        g_candIdx = 0;
+    }
+    g_candIdx = (g_candIdx + 1) % (int)g_cands.size();
+    g_sel = g_cands[g_candIdx]; g_unconf = true; g_changed = false;
+    g_note = L"Guess " + std::to_wstring(g_candIdx + 1) + L" of " + std::to_wstring(g_cands.size()) + L": press N for the next one, Enter to keep this one.";
+    UpdateUi();
+}
+
 void ToggleShape() {
     if (!g_img || !g_sel.has) return;
     if (g_sel.quad) ToRect(g_sel); else ToQuad(g_sel);
@@ -245,7 +290,8 @@ void ConfirmNext() {
     int n = FindCheck(g_idx);  // look before committing: afterwards this image may leave the filtered list
     if (n == g_idx) n = -1;
     Commit();
-    if (n >= 0) Go(n);
+    if (g_namesOn && NeedsCheck(g_items[g_idx], !g_nameView)) { g_nameView = !g_nameView; LoadCurrent(); return; }  // the image's other box is still unchecked
+    if (n >= 0) GoCheck(n);
     else if (g_idx + 1 < (int)g_items.size()) { Go(g_idx + 1); g_note = L"Every image has a box now. Click Done & Export when you are happy."; UpdateUi(); }
     else { g_note = L"Every image has a box now. Click Done & Export."; UpdateUi(); }
 }
@@ -302,7 +348,7 @@ int LoadState() {
     if (text.empty()) text = ReadText(StatePath(true));
     if (text.empty()) return 0;
     std::error_code ec;
-    return ParseState(text, g_dst, g_items, [&](const fs::path& name) { return fs::exists(g_dst / name, ec); });
+    return ParseState(text, g_dst, g_items, [&](const fs::path& name, bool isName) { return fs::exists((isName ? NameDir() : PhotoDir()) / name, ec); });
 }
 
 void SetSource(const fs::path& p) {
@@ -313,13 +359,13 @@ void SetSource(const fs::path& p) {
         if (e.is_regular_file() && IsImage(e.path())) { Item it; it.path = e.path(); g_items.push_back(it); }
     std::sort(g_items.begin(), g_items.end(), [](const Item& a, const Item& b) { return a.path < b.path; });
     g_idx = g_items.empty() ? -1 : 0;
-    g_last = Sel();
+    g_lastB[0] = g_lastB[1] = Sel();
     int restored = LoadState();
-    for (auto& i : g_items) if (i.src == S_USER) g_last = i.sel;  // offer your latest box again
+    for (auto& i : g_items) { if (i.src == S_USER) g_lastB[0] = i.sel; if (i.nsrc == S_USER) g_lastB[1] = i.nsel; }  // offer your latest boxes again
     g_filter = 0;
     RebuildView();
     int first = FindCheck(-1);
-    if (restored && first >= 0) g_idx = first;  // carry on where the review stopped
+    if (restored && first >= 0) { g_idx = first; g_nameView = g_namesOn && !NeedsCheck(g_items[first], false); }  // carry on where the review stopped
     FillList();
     LoadCurrent();
     if (restored) { g_note = L"Restored " + std::to_wstring(restored) + L" boxes from your last session."; UpdateUi(); }
@@ -414,15 +460,19 @@ std::wstring Pct(int n, int t) { return std::to_wstring(n) + L" / " + std::to_ws
 // Overall progress of the running job: detect is pass 1 = 0-70%, pass 2 = 70-100%.
 int ProgressPct() {
     int t = g_totalN, d = g_doneN, p = t ? d * 100 / t : 0;
-    if (g_kind == 1) p = g_phase == 1 ? p * 70 / 100 : 70 + p * 30 / 100;
+    if (g_kind == 1) {  // pass 1 = first third of the photo work; the name pass (when on) is the last 30%
+        int top = g_namesOn ? 70 : 100;
+        p = g_phase == 1 ? p * top * 30 / 10000 : g_phase == 2 ? top * 30 / 100 + p * top * 70 / 10000 : top + p * (100 - top) / 100;
+    }
     return std::clamp(p, 0, 100);
 }
 
 std::wstring StatusText() {
     if (g_busy) {
         if (g_cancel) return L"Cancelling...";
-        if (g_phase == 1) return L"Auto-detect, pass 1 of 2: reading the forms   " + Pct(g_doneN, g_totalN);
-        if (g_phase == 2) return L"Auto-detect, pass 2 of 2: re-checking unclear forms   " + Pct(g_doneN, g_totalN);
+        if (g_phase == 1) return L"Auto-detect, pass 1: measuring the photos   " + Pct(g_doneN, g_totalN);
+        if (g_phase == 2) return L"Auto-detect, pass 2: finding faces and borders   " + Pct(g_doneN, g_totalN);
+        if (g_phase == 4) return L"Auto-detect: finding the names   " + Pct(g_doneN, g_totalN);
         return L"Saving cropped photos   " + Pct(g_doneN, g_totalN);
     }
     if (!g_note.empty()) return g_note;
@@ -432,7 +482,7 @@ std::wstring StatusText() {
     if (!c.n) return L"Start: click \"1. Source folder\" and choose the folder with your scanned forms.";
     if (!c.box && !g_sel.has) return L"Next: click \"Auto-select all\" to find every photo and review them, or \"Auto-crop all\" to find and export in one go.";
     if (!c.box) return L"Click \"Copy box to unchecked\" to use this box on every image, then review them.";
-    if (g_unconf) return L"This box is only a guess. Drag it to fit the photo, then press Enter (or click Confirm).";
+    if (g_unconf) return std::wstring(L"This box is only a guess. Drag it to fit the ") + (g_nameView ? L"name (or press N for another guess)" : L"photo") + L", then press Enter (or click Confirm).";
     if (c.check) return std::to_wstring(c.check) + L" images need a better crop or a box (▲ ✕ tabs above the list). Click \"Next to check\", fix the box if needed, press Enter.";
     if (c.saved && c.pending) return std::to_wstring(c.pending) + L" images are new or changed since the last export. Click \"Done & Export\" to update only those.";
     if (c.saved == c.n) return L"Everything is exported. Edit any image and click \"Update this one\" (or \"Done & Export\") to re-export just the changes.";
@@ -473,7 +523,7 @@ BtnKind KindOf(int id) {
     if (id == ID_DETECT || id == ID_SAVEALL) return BK_PRIMARY;
     if (id == ID_CONFIRM) return BK_SUCCESS;
     if (id == ID_CANCEL) return BK_DANGER;
-    if ((id >= ID_FALL && id <= ID_FMISSING) || id == ID_SHAPE) return BK_TAB;
+    if ((id >= ID_FALL && id <= ID_FMISSING) || id == ID_SHAPE || id == ID_VPHOTO || id == ID_VNAME) return BK_TAB;
     return BK_SECONDARY;
 }
 
@@ -484,7 +534,7 @@ void DrawButton(const DRAWITEMSTRUCT* d) {
     bool dis = d->itemState & ODS_DISABLED, down = d->itemState & ODS_SELECTED, hov = g_hover == id && !dis;
     wchar_t txt[128];
     GetWindowTextW(d->hwndItem, txt, 128);
-    Fill(dc, r, id == ID_CANCEL || (id >= ID_FALL && id <= ID_FMISSING) ? cCard : cBg);  // what shows in the rounded corners
+    Fill(dc, r, id == ID_VPHOTO || id == ID_VNAME ? cCanvas : id == ID_CANCEL || (id >= ID_FALL && id <= ID_FMISSING) ? cCard : cBg);  // what shows in the rounded corners
     COLORREF fill, border = 0, text;
     bool hasBorder = false;
     switch (KindOf(id)) {
@@ -501,7 +551,7 @@ void DrawButton(const DRAWITEMSTRUCT* d) {
         border = RGB(214, 69, 69); hasBorder = true; text = RGB(200, 55, 55);
         break;
     case BK_TAB: {  // filter tab above the list: the active one is tinted with an accent border
-        bool on = id == ID_SHAPE ? g_sel.quad : id - ID_FALL == g_filter;  // Free shape is lit while the box is a free shape
+        bool on = id == ID_SHAPE ? g_sel.quad : id == ID_VPHOTO ? !g_nameView : id == ID_VNAME ? g_nameView : id - ID_FALL == g_filter;  // Free shape is lit while the box is a free shape; Photo / Name show which box is edited
         fill = on ? cSelBg : hov ? RGB(240, 243, 249) : cCard;
         border = on ? cAccent : cLine; hasBorder = true;
         text = dis ? RGB(160, 166, 181) : on ? cAccent : cText;
@@ -580,7 +630,7 @@ const wchar_t* GlyphOf(const Item& i) {
 const wchar_t* LabelOf(const Item& i) {
     switch (StatusOf(i)) {
     case ST_DONE: return nullptr;
-    case ST_REVIEW: return i.saved ? L"better crop?" : L"check";
+    case ST_REVIEW: return i.saved && (!g_namesOn || i.nsaved) ? L"better crop?" : L"check";
     case ST_MISSING: return i.failed ? L"export failed" : L"not done";
     default: return L"waiting";
     }
@@ -644,6 +694,18 @@ void DrawProgress(Graphics& g, REAL x, REAL y, REAL w, REAL h, int pct, COLORREF
     sb.SetInterpolationColors(cols, offs, 3);
     g.FillRectangle(&sb, x + pos, y, bandW, h);
     g.SetClip(&old);
+}
+
+// The name crop as it will be saved. Kept until the image or the box changes: looking for the label takes a moment.
+Bitmap* NamePreview() {
+    static std::unique_ptr<Bitmap> crop;
+    static std::wstring key;
+    wchar_t buf[200];
+    swprintf_s(buf, L"|%d|%.6f %.6f %.6f %.6f|%.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f", (int)g_sel.quad, g_sel.x0, g_sel.y0, g_sel.x1, g_sel.y1,
+               g_sel.qx[0], g_sel.qy[0], g_sel.qx[1], g_sel.qy[1], g_sel.qx[2], g_sel.qy[2], g_sel.qx[3], g_sel.qy[3]);
+    std::wstring now = g_items[g_idx].path.wstring() + buf;
+    if (!crop || now != key) { crop = CutName(*g_img, g_sel); key = now; }
+    return crop.get();
 }
 
 void Paint(HDC dc, RECT clip) {
@@ -736,7 +798,8 @@ void Paint(HDC dc, RECT clip) {
                     double k = std::min((double)pw / nw, (double)ph / nh);
                     int dw = std::max(4, (int)(nw * k)), dh = std::max(4, (int)(nh * k));
                     int dx = pnl.left + S(16) + (pw - dw) / 2, dy = pnl.top + S(40);
-                    if (auto warped = WarpQuad(*g_img, g_sel, dw, dh)) g.DrawImage(warped.get(), dx, dy, dw, dh);
+                    if (Bitmap* name = g_nameView && !g_mode ? NamePreview() : nullptr) g.DrawImage(name, dx, dy, dw, dh);
+                    else if (auto warped = WarpQuad(*g_img, g_sel, dw, dh)) g.DrawImage(warped.get(), dx, dy, dw, dh);
                     Pen bp(C(cLine), 1.0f);
                     g.DrawRectangle(&bp, Rect(dx, dy, dw, dh));
                     wchar_t buf[64];
@@ -771,7 +834,8 @@ void Paint(HDC dc, RECT clip) {
                     double k = std::min(pw / sw, ph / sh);
                     int dw = (int)(sw * k), dh = (int)(sh * k);
                     int dx = pnl.left + S(16) + (pw - dw) / 2, dy = pnl.top + S(40);
-                    g.DrawImage(g_img.get(), RectF((REAL)dx, (REAL)dy, (REAL)dw, (REAL)dh), (REAL)sx, (REAL)sy, (REAL)sw, (REAL)sh, UnitPixel);
+                    if (Bitmap* name = g_nameView && !g_mode ? NamePreview() : nullptr) g.DrawImage(name, dx, dy, dw, dh);
+                    else g.DrawImage(g_img.get(), RectF((REAL)dx, (REAL)dy, (REAL)dw, (REAL)dh), (REAL)sx, (REAL)sy, (REAL)sw, (REAL)sh, UnitPixel);
                     Pen bp(C(cLine), 1.0f);
                     g.DrawRectangle(&bp, Rect(dx, dy, dw, dh));
                     wchar_t buf[64];
@@ -836,9 +900,9 @@ void Paint(HDC dc, RECT clip) {
     else {
         std::wstring t = std::to_wstring(g_idx + 1) + L" / " + std::to_wstring(g_items.size()) + L"    " + g_items[g_idx].path.filename().wstring() +
                          L"    " + std::to_wstring(g_img->GetWidth()) + L" x " + std::to_wstring(g_img->GetHeight()) + L" px";
-        Txt(m, g_font, RGB(205, 210, 220), t, RECT{cv.left + S(16), cv.top + S(6), cv.right - S(320), cv.top + S(30)}, DT_VCENTER | DT_END_ELLIPSIS);
-        const Item& it = g_items[g_idx];
-        std::wstring bs = !g_sel.has ? L"No box yet: drag around the photo" : g_unconf ? (it.saved ? L"Exported from a guess: improve it, Enter, Update" : L"Guess: adjust, then press Enter") : it.src == S_AUTO ? L"Box: auto-detected" : L"Box: set by you";
+        Txt(m, g_font, RGB(205, 210, 220), t, RECT{cv.left + S(190), cv.top + S(6), cv.right - S(320), cv.top + S(30)}, DT_VCENTER | DT_END_ELLIPSIS);
+        auto it = BoxOf(g_items[g_idx], g_nameView);
+        std::wstring bs = !g_sel.has ? (g_nameView ? L"No box yet: drag around the name" : L"No box yet: drag around the photo") : g_unconf ? (it.saved ? L"Exported from a guess: improve it, Enter, Update" : L"Guess: adjust, then press Enter") : it.src == S_AUTO ? L"Box: auto-detected" : L"Box: set by you";
         if (g_sel.has && g_sel.quad) bs += L"  ·  free shape";
         COLORREF bc = (!g_sel.has || g_unconf) ? cAmber : RGB(110, 180, 255);
         Txt(m, g_fontB, bc, bs, RECT{cv.right - S(310), cv.top + S(6), cv.right - S(16), cv.top + S(30)}, DT_VCENTER | DT_RIGHT);
@@ -846,7 +910,7 @@ void Paint(HDC dc, RECT clip) {
     Txt(m, g_fontB, cDim, L"CROP PREVIEW", RECT{pnl.left + S(16), pnl.top + S(10), pnl.right - S(16), pnl.top + S(30)}, DT_VCENTER);
     if (!sizeText.empty()) Txt(m, g_fontB, cText, sizeText, sizeRc, DT_VCENTER);
     if (!g_img || !g_sel.has)
-        Txt(m, g_font, cDim, L"Select the photo area to see the cropped result here.", RECT{pnl.left + S(16), pnl.top + S(44), pnl.right - S(16), pnl.top + S(100)}, DT_WORDBREAK);
+        Txt(m, g_font, cDim, g_nameView ? L"Select the handwritten name to see the cropped result here." : L"Select the photo area to see the cropped result here.", RECT{pnl.left + S(16), pnl.top + S(44), pnl.right - S(16), pnl.top + S(100)}, DT_WORDBREAK);
     if (g_busy) {
         Txt(m, g_fontB, RGB(150, 160, 180), g_kind == 1 ? L"AUTO-DETECTING PHOTOS" : L"SAVING CROPPED PHOTOS", RECT{cardRc.left + S(30), cardRc.top + S(20), cardRc.right - S(30), cardRc.top + S(42)}, DT_VCENTER);
         Txt(m, g_fontBig, RGB(255, 255, 255), std::to_wstring(ProgressPct()) + L"%", RECT{cardRc.left + S(30), cardRc.top + S(44), cardRc.right - S(30), cardRc.top + S(98)}, DT_VCENTER);
@@ -877,6 +941,9 @@ void Layout() {
     const int tabs[4] = {ID_FALL, ID_FDONE, ID_FREVIEW, ID_FMISSING};
     for (int i = 0; i < 4; i++) MoveWindow(Ctl(tabs[i]), S(10) + i * (tw + tg), HDR() + S(8), tw, S(28), TRUE);
     MoveWindow(Ctl(ID_LIST), 0, HDR() + LEGEND(), LISTW() - 1, std::max(10, (int)c.bottom - HDR() - LEGEND() - STATUSH()), TRUE);
+    RECT cv = CanvasRect();
+    MoveWindow(Ctl(ID_VPHOTO), cv.left + S(12), cv.top + S(3), S(80), S(26), TRUE);
+    MoveWindow(Ctl(ID_VNAME), cv.left + S(98), cv.top + S(3), S(80), S(26), TRUE);
     MoveWindow(Ctl(ID_CANCEL), c.right - S(112), c.bottom - STATUSH() + S(4), S(98), STATUSH() - S(8), TRUE);
 }
 
@@ -884,11 +951,23 @@ void Layout() {
 void StartJob(int kind) {
     g_kind = kind; g_busy = true; g_cancel = false; g_doneN = 0; g_totalN = 0;
     g_ctrl = std::thread([kind] {
-        if (kind == 1) RunDetect(g_job); else RunSave(g_job);
+        if (kind == 1) {
+            RunDetect(g_job);
+            bool any = false;
+            for (size_t i = 0; i < g_job.paths.size(); i++) any = any || g_job.N(i);
+            if (any && !g_cancel) RunDetectNames(g_job);
+        } else RunSave(g_job);
         PostMessageW(g_wnd, WM_JOBDONE, 0, 0);
     });
     SetTimer(g_wnd, 1, 60, nullptr);
     UpdateUi();
+}
+
+// "Photo" / "Name" tab. Every image has both: photos go to <destination>\photo, names to <destination>\sign.
+void StartDetect(bool silent);
+void SwitchView(bool name) {
+    g_nameView = name;
+    LoadCurrent();
 }
 
 bool g_autoExport = false;  // Auto-crop all: export straight after detection, without waiting for review
@@ -897,9 +976,16 @@ void StartDetect(bool silent = false) {
     Job& j = g_job;
     j = Job();
     int manual = 0;
-    for (auto& i : g_items) { j.paths.push_back(i.path); j.todo.push_back(i.src != S_USER); manual += i.src == S_USER; }
-    if (!silent && manual && MessageBoxW(g_wnd, (L"Keep the " + std::to_wstring(manual) + L" boxes you already set yourself (they are skipped)?\n\nYes = keep them, No = re-detect everything.").c_str(), L"PhotoCrop", MB_YESNO | MB_ICONQUESTION) == IDNO)
+    for (auto& i : g_items) {
+        j.paths.push_back(i.path);
+        j.todo.push_back(i.src != S_USER);
+        j.ntodo.push_back(g_namesOn && i.nsrc != S_USER);
+        manual += (i.src == S_USER) + (g_namesOn && i.nsrc == S_USER);
+    }
+    if (!silent && manual && MessageBoxW(g_wnd, (L"Keep the " + std::to_wstring(manual) + L" boxes you already set yourself (they are skipped)?\n\nYes = keep them, No = re-detect everything.").c_str(), L"PhotoCrop", MB_YESNO | MB_ICONQUESTION) == IDNO) {
         std::fill(j.todo.begin(), j.todo.end(), 1);
+        if (g_namesOn) std::fill(j.ntodo.begin(), j.ntodo.end(), 1);
+    }
     StartJob(1);
 }
 
@@ -920,20 +1006,24 @@ bool g_selectedExport = false;  // the running export is "Update N selected": it
 int g_selectedSkipped = 0;      // selected images that had no box and were left out of that export
 
 // Starts the save job for the images flagged in todo.
-void StartExportTodo(const std::vector<char>& todo) {
+void StartExportTodo(const std::vector<char>& todo, const std::vector<char>& ntodo = {}) {
     Job& j = g_job;
     j = Job();
     j.todo = todo;
+    j.ntodo = ntodo;
     int n = 0;
-    for (size_t k = 0; k < g_items.size(); k++) { j.paths.push_back(g_items[k].path); j.sel.push_back(g_items[k].sel); n += todo[k]; }
+    for (size_t k = 0; k < g_items.size(); k++) { j.paths.push_back(g_items[k].path); j.sel.push_back(g_items[k].sel); j.nsel.push_back(g_items[k].nsel); n += todo[k] + j.N(k); }
     if (!n) { g_autoCropRun = g_selectedExport = false; g_note = L"Nothing to export: everything is already up to date."; UpdateUi(); return; }
-    j.dst = g_dst;
+    j.dst = PhotoDir(); j.ndst = NameDir();
+    std::error_code ec;
+    fs::create_directories(j.dst, ec);
+    if (g_namesOn) fs::create_directories(j.ndst, ec);
     StartJob(2);
 }
 
 // Exports the images that need it. all = every image that has a box; otherwise only new or changed ones
 // (unconfirmed guesses only when withGuess).
-void StartExport(bool withGuess, bool all) { StartExportTodo(ExportSet(g_items, withGuess, all)); }
+void StartExport(bool withGuess, bool all) { StartExportTodo(ExportSet(g_items, withGuess, all), g_namesOn ? ExportSet(g_items, withGuess, all, true) : std::vector<char>()); }
 
 // "Update N selected": exports exactly the selected images that have a box (guesses too, you picked them),
 // so one or many files in the destination folder can be updated after a better crop.
@@ -976,14 +1066,18 @@ void SaveOne() {
     if (!g_img || !g_sel.has || !EnsureDst()) return;
     Commit();
     std::wstring name = g_items[g_idx].path.filename().wstring();
-    if (!SaveCrop(g_items[g_idx].path, g_items[g_idx].sel, g_dst)) {
-        g_items[g_idx].failed = true;
+    BoxRef b = CurBox(g_items[g_idx]);
+    fs::path out = g_nameView ? NameDir() : PhotoDir();
+    std::error_code ec;
+    fs::create_directories(out, ec);
+    if (!SaveCrop(g_items[g_idx].path, b.sel, out, g_nameView)) {
+        b.failed = true;
         UpdateListItem(g_idx);
         MessageBoxW(g_wnd, L"Could not crop/save this image.", L"PhotoCrop", MB_ICONERROR);
         return;
     }
-    g_items[g_idx].saved = true;
-    g_items[g_idx].failed = false;
+    b.saved = true;
+    b.failed = false;
     UpdateListItem(g_idx);
     SaveState();
     int n = FindCheck(g_idx);
@@ -995,13 +1089,17 @@ void ExportSelected() {
     std::vector<int> sel = SelectedItems();
     if (sel.size() < 2) { SaveOne(); return; }
     if (!EnsureDst()) { UpdateUi(); return; }
-    std::vector<char> todo(g_items.size(), 0);
+    std::vector<char> todo(g_items.size(), 0), ntodo(g_items.size(), 0);
     int n = 0;
-    for (int i : sel) if (g_items[i].sel.has) { todo[i] = 1; n++; }
+    for (int i : sel) {
+        todo[i] = g_items[i].sel.has;
+        ntodo[i] = g_namesOn && g_items[i].nsel.has;
+        n += todo[i] || ntodo[i];
+    }
     if (!n) { g_note = L"None of the selected images has a box yet. Draw one and use Copy box to selected."; UpdateUi(); return; }
     g_selectedExport = true;
     g_selectedSkipped = (int)sel.size() - n;
-    StartExportTodo(todo);
+    StartExportTodo(todo, g_namesOn ? ntodo : std::vector<char>());
 }
 
 // "Copy box to ...": to the selected images when several are selected, otherwise to every image that still needs a check.
@@ -1009,9 +1107,9 @@ void ApplyBox() {
     if (!g_sel.has) return;
     std::vector<int> sel = SelectedItems(), targets;
     if (sel.size() >= 2) targets = sel;
-    else for (size_t i = 0; i < g_items.size(); i++) if (NeedsCheck(g_items[i])) targets.push_back((int)i);
-    for (int i : targets) { Item& it = g_items[i]; it.sel = g_sel; it.src = S_USER; it.saved = false; it.failed = false; }
-    g_last = g_sel; g_unconf = false;
+    else for (size_t i = 0; i < g_items.size(); i++) if (NeedsCheck(g_items[i], g_nameView)) targets.push_back((int)i);
+    for (int i : targets) { BoxRef b = CurBox(g_items[i]); b.sel = g_sel; b.src = S_USER; b.saved = false; b.failed = false; }
+    g_lastB[g_nameView] = g_sel; g_unconf = false;
     FillList();
     SaveState();
     g_note = L"Box copied to " + std::to_wstring(targets.size()) + L" images; they now wait to be exported. Look through them and fix any that are off, then click Done & Export.";
@@ -1037,23 +1135,36 @@ void JobDone() {
             if (!same) it.saved = false;  // a different box means the exported file is out of date
             good += j.src[i] == S_AUTO; guess += j.src[i] == S_GUESS; none += j.src[i] == S_NONE;
         }
+        int nameGuess = 0;
+        for (size_t i = 0; i < g_items.size(); i++) {
+            if (!j.N(i) || !j.ndone[i]) continue;
+            Item& it = g_items[i];
+            const Sel& o = it.nsel; const Sel& nw = j.nsel[i];
+            bool same = o.has && nw.has && fabs(o.x0 - nw.x0) < 1e-4 && fabs(o.y0 - nw.y0) < 1e-4 && fabs(o.x1 - nw.x1) < 1e-4 && fabs(o.y1 - nw.y1) < 1e-4;
+            it.nsel = nw; it.nsrc = j.nsrc[i];
+            if (!same) it.nsaved = false;
+            nameGuess += j.nsrc[i] == S_GUESS;
+        }
         FillList();
         if (g_autoExport) {  // Auto-crop: no review, export straight away
             g_autoExport = false;
             if (!g_cancel) { SaveState(); StartExport(true, false); return; }
             g_autoCropRun = false;  // cancelled during detection: no export follows
         }
-        if (g_cancel) msg = merged ? L"Cancelled. " + std::to_wstring(merged) + L" images were processed and kept." : L"Cancelled. Nothing was changed.";
-        else {
-            msg = L"Auto-detect finished.\n\n" + std::to_wstring(good) + L" found with a normal-sized box\n" + std::to_wstring(guess) + L" guessed (please check)\n" + std::to_wstring(none) + L" not found (please draw the box)\n\nNow review the images marked ▲: the app jumps to the first one.";
-            int n = FindCheck(-1);
-            if (n >= 0) Go(n); else LoadCurrent();
-        }
-        if (g_cancel) LoadCurrent();
+        if (!g_cancel) { int n = FindCheck(-1); if (n >= 0) GoCheck(n); else LoadCurrent(); }
+        else LoadCurrent();
+        // the result is a line in the status bar, not a pop-up
+        g_note = g_cancel ? (merged ? L"Cancelled. " + std::to_wstring(merged) + L" images were processed and kept." : L"Cancelled. Nothing was changed.")
+                          : L"Photos: " + std::to_wstring(good) + L" found, " + std::to_wstring(guess) + L" to check, " + std::to_wstring(none) + L" not found.   Names: " +
+                                std::to_wstring(nameGuess) + L" placed, about 7 in 10 are right, so check each and press Enter.";
     } else {
-        int ok = 0, fail = 0, upToDate = 0, unconfirmed = 0, noBox = 0;
+        int ok = 0, fail = 0, upToDate = 0, unconfirmed = 0, noBox = 0, namesOk = 0;
         std::wstring bad;
         for (size_t i = 0; i < g_items.size(); i++) {
+            if (j.N(i)) {
+                if (j.ndone[i]) { g_items[i].nsaved = true; g_items[i].nfailed = false; namesOk++; }
+                else { g_items[i].nfailed = true; fail++; bad += L"\n(name) " + g_items[i].path.filename().wstring(); }
+            }
             if (!j.todo[i]) {
                 if (!g_items[i].sel.has) noBox++;
                 else if (g_items[i].saved) upToDate++;
@@ -1084,6 +1195,7 @@ void JobDone() {
             if (noBox) msg += L"\n\nNot completed (✕), no photo box yet: " + std::to_wstring(noBox);
             if (fail) msg += L"\n\nFailed: " + std::to_wstring(fail) + bad;
         }
+        if (namesOk) msg += L"\n\nNames exported: " + std::to_wstring(namesOk) + L" (to " + NameDir().wstring() + L")";
         if (g_cancel) msg = L"Cancelled after exporting " + std::to_wstring(ok) + L" photos.";
         g_note = L"Exported " + std::to_wstring(ok) + L" photos to " + g_dst.wstring();
         g_autoCropRun = g_selectedExport = false;
@@ -1091,7 +1203,7 @@ void JobDone() {
     SaveState();
     g_cancel = false;
     UpdateUi();
-    MessageBoxW(g_wnd, msg.c_str(), L"PhotoCrop", MB_ICONINFORMATION);
+    if (!msg.empty()) MessageBoxW(g_wnd, msg.c_str(), L"PhotoCrop", MB_ICONINFORMATION);
 }
 
 LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
@@ -1117,6 +1229,8 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         btn(L"Confirm", ID_CONFIRM);
         btn(L"Next to check", ID_NEXTCHK);
         btn(L"Free shape", ID_SHAPE);
+        btn(L"Photo", ID_VPHOTO);
+        btn(L"Name", ID_VNAME);
         btn(L"Update this one", ID_SAVEONE);
         btn(L"Done & Export", ID_SAVEALL);
         btn(L"All", ID_FALL);  // filter tabs: the text (with counts) is set in UpdateUi
@@ -1135,7 +1249,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         g_dpi = HIWORD(w);
         HFONT old[4] = {g_font, g_fontBig, g_fontBtn, g_fontB};
         MakeFonts();
-        for (int id = ID_SRC; id <= ID_SHAPE; id++)
+        for (int id = ID_SRC; id <= ID_VNAME; id++)
             if (HWND c = Ctl(id)) SendMessageW(c, WM_SETFONT, (WPARAM)(id == ID_LIST ? g_font : g_fontBtn), TRUE);
         for (HFONT f : old) DeleteObject(f);
         SendMessageW(Ctl(ID_LIST), LB_SETITEMHEIGHT, 0, S(32));
@@ -1172,12 +1286,12 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     case WM_COMMAND:
         if (g_busy && LOWORD(w) != ID_CANCEL) return 0;  // nothing but Cancel while a job runs
         switch (LOWORD(w)) {
-        case ID_SRC: { fs::path p; if (PickFolder(h, p, L"Choose the folder that contains the scanned forms")) SetSource(p); break; }
-        case ID_DST: { fs::path p; if (PickFolder(h, p, L"Choose the folder where the cropped photos will be saved")) {
+        case ID_SRC: { fs::path p = g_src; if (PickFolder(h, p, L"Choose the folder that contains the scanned forms")) SetSource(p); break; }
+        case ID_DST: { fs::path p = g_dst; if (PickFolder(h, p, L"Choose the folder where the cropped photos will be saved")) {
             std::error_code ec;
             bool same = !g_dst.empty() && fs::equivalent(p, g_dst, ec);  // picking the same folder again changes nothing
             g_dst = p;
-            if (!same) { for (auto& i : g_items) i.saved = false; FillList(); }  // exported marks belong to the old destination
+            if (!same) { for (auto& i : g_items) i.saved = i.nsaved = false; FillList(); }  // exported marks belong to the old destination
             SaveSettings(); SaveState(); UpdateUi();
         } break; }
         case ID_LIST:
@@ -1198,10 +1312,11 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         case ID_AUTOCROP: AutoCrop(); break;
         case ID_APPLY: ApplyBox(); break;
         case ID_CONFIRM: ConfirmNext(); break;
-        case ID_NEXTCHK: { int n = FindCheck(g_idx); if (n >= 0) Go(n); break; }
+        case ID_NEXTCHK: { int n = FindCheck(g_idx); if (n >= 0) GoCheck(n); break; }
         case ID_SAVEONE: ExportSelected(); break;  // one image: SaveOne, several selected: they are all re-exported
         case ID_SAVEALL: ExportClicked(); break;
         case ID_SHAPE: ToggleShape(); break;
+        case ID_VPHOTO: case ID_VNAME: SwitchView(LOWORD(w) == ID_VNAME); break;
         case ID_CANCEL: g_cancel = true; UpdateUi(); break;
         }
         if (LOWORD(w) != ID_LIST || HIWORD(w) == LBN_SELCHANGE) SetFocus(h);  // so arrow keys / Enter work on the window (a Tab onto the list keeps its focus)
@@ -1213,6 +1328,7 @@ LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM w, LPARAM l) {
         else if (w == VK_RETURN) { if (IsWindowEnabled(Ctl(ID_CONFIRM))) ConfirmNext(); }
         else if (w == VK_ESCAPE) LoadCurrent();  // drop unsaved edits of this image
         else if (w == 'Q') ToggleShape();
+        else if (w == 'N') NextGuess();
         return 0;
     case WM_SETCURSOR:
         if (LOWORD(l) == HTCLIENT && !g_busy) {
@@ -1328,6 +1444,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
     HWND h = CreateWindowW(L"PhotoCrop", L"PhotoCrop - crop applicant photos from scanned forms", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE,
                            wa.left + (wa.right - wa.left - ww) / 2, wa.top + (wa.bottom - wa.top - wh) / 2, ww, wh, nullptr, nullptr, hi, nullptr);
     ShowWindow(h, show);
+    g_namesOn = true;  // every image gets a photo and a name crop
     // optional: PhotoCrop.exe <source folder> [destination folder]; otherwise restore the last session
     std::error_code ec;
     if (__argc > 1) {

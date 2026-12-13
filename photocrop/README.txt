@@ -11,7 +11,9 @@ THE 5 STEPS
       Auto-select all  - finds the photo on every form, then WAITS for your review.
       Auto-crop all    - finds the photo on every form and exports straight away, no review.
       Copy box to unchecked - uses the box on this image for every image that has none yet.
- 4. Review - go through the images that need a look (about 1.5 minutes of detection for 600 forms):
+      Detection looks for the applicant's face (Windows' own face finder, offline) and fits the box to the photo's
+      borders. A slightly tilted photo gets a four-corner shape and is exported straightened.
+ 4. Review - go through the images that need a look (about 4 minutes of detection for 600 forms):
       drag the box edges/corners to fit the photo, then press Enter (or click Confirm).
       "Next to check" jumps to the next image that needs a look.
       FREE SHAPE (like a document scanner): if the photo sits crooked on the scan, click "Free shape" (or press Q).
@@ -41,8 +43,19 @@ UPDATING FILES AFTERWARDS (one or many)
  Your boxes and the exported marks are remembered per source folder, so you can close the app and come back.
  If you change the destination folder, everything counts as not yet exported there.
 
+NAME BOX: every image gets two crops, the photo and the applicant's handwritten name, saved under the same file name.
+"Auto-select all" finds both. The "Name" tab above the picture (next to "Photo") shows the name box: a free shape with four
+corners, fitted to the line of writing and its tilt. The box is in the right place on about 7 of 10 pages (it cannot read
+Bengali, it goes by where the writing sits), so every name box waits for your look: drag it or a corner if needed, then
+press Enter. Photos and names then go to <destination>\photo and <destination>\sign. The Photo/Name tabs, the list
+marks, "Next to check" and "Done & Export" all cover both boxes; "Free shape" works on the name too.
+Saved name crops get a plain white background; ruled lines and bits of the neighbouring lines cut by the edge are
+painted out, and so is the printed "applicant's signature" label of this office's form, even where the
+handwriting touches it. Other printed words lying inside the crop can stay. The scan itself is not changed.
+If the name box is in the wrong place, press N to jump to the program's next best guess (up to 4), then Enter to keep it.
+
 KEYS: Left/Right (or Up/Down) = previous/next image in the list, Enter = confirm box, Esc = undo edits on this image,
-      Q = switch between a plain rectangle and a free shape (four corners).
+      Q = switch between a plain rectangle and a free shape (four corners), N = next name guess (Name tab).
       Tab / Shift+Tab = move between the buttons and the file list (a ring shows where you are), Enter or Space = press the button.
 Exporting overwrites a file with the same name in the destination folder.
 
